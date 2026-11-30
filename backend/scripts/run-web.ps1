@@ -1,6 +1,8 @@
 # Starts the dashboard (frontend) on http://localhost:72 for this PC (change with -Port).
 # Rebuilds, then serves; uses frontend\.env.local (BACKEND_URL=http://127.0.0.1:8000).
-param([int]$Port = 72)
+# On a VPS set the machine environment variable BYTEFX_WEB_HOST=0.0.0.0 so the dashboard is
+# reachable from outside (the cloud firewall must still limit who can connect).
+param([int]$Port = 72, [string]$BindHost = $(if ($env:BYTEFX_WEB_HOST) { $env:BYTEFX_WEB_HOST } else { '127.0.0.1' }))
 $ErrorActionPreference = 'Stop'
 $frontend = (Resolve-Path (Join-Path $PSScriptRoot '..\..\frontend')).Path
 Set-Location -LiteralPath $frontend
@@ -18,6 +20,6 @@ if (-not (Test-Path -LiteralPath '.next\BUILD_ID')) {
 if (-not (Test-Path -LiteralPath '.next\BUILD_ID')) { throw 'No dashboard build to serve' }
 # Serve; restart automatically 10 s after the server stops for any reason.
 while ($true) {
-    & npx.cmd next start -H 127.0.0.1 -p $Port
+    & npx.cmd next start -H $BindHost -p $Port
     Start-Sleep -Seconds 10
 }
