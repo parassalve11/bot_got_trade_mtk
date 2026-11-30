@@ -23,6 +23,9 @@ class Settings(BaseSettings):
     mt5_login: int = Field(default=0, ge=0)
     mt5_password: SecretStr = SecretStr("")
     mt5_server: str = ""
+    # Start the terminal in portable mode (data next to terminal64.exe). Needed on some Windows
+    # Servers where the Python API times out (-10005) against a normally installed terminal.
+    mt5_portable: bool = False
     mt5_timeout_ms: int = Field(default=10000, ge=1000, le=60000)
     mt5_server_utc_offset_seconds: int = Field(default=0, ge=-43200, le=50400)
     max_risk_percent: float = Field(default=0.5, gt=0, le=5, allow_inf_nan=False)

@@ -37,6 +37,8 @@ class MT5Client:
             server=self.settings.mt5_server,
             timeout=self.settings.mt5_timeout_ms,
         )
+        if self.settings.mt5_portable:
+            options["portable"] = True
         password = self.settings.mt5_password.get_secret_value()
         if password:
             options["password"] = password
