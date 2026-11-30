@@ -64,7 +64,9 @@ if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
 }
 $mt5 = 'C:\Program Files\MetaTrader 5\terminal64.exe'
 if (-not (Test-Path $mt5)) {
-    Install-FromUrl 'MetaTrader 5' 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' '/auto'
+    # mt5setup exits 1 when run without a desktop (e.g. over SSH) even when it installed fine.
+    try { Install-FromUrl 'MetaTrader 5' 'https://download.mql5.com/cdn/web/metaquotes.software.corp/mt5/mt5setup.exe' '/auto' } catch { }
+    if (-not (Test-Path $mt5)) { throw 'MetaTrader 5 did not install - run mt5setup.exe by hand on the desktop.' }
 }
 Update-PathFromRegistry
 
