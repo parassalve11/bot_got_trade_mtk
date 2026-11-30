@@ -70,12 +70,17 @@ if (-not (Test-Path $mt5)) {
 }
 Update-PathFromRegistry
 
+# Native tools (git, npm, pip) write progress to stderr; Windows PowerShell 5.1 would treat
+# that as a fatal error under 'Stop'. Exit codes are checked explicitly from here on.
+$ErrorActionPreference = 'Continue'
+
 # --- 2. Code ------------------------------------------------------------------------------
 if (-not (Test-Path (Join-Path $Dir '.git'))) {
     git clone $Repo $Dir
     if ($LASTEXITCODE -ne 0) { throw 'git clone failed (private repo? sign in to GitHub when the window asks).' }
 } else {
     git -C $Dir pull --ff-only
+    if ($LASTEXITCODE -ne 0) { throw 'git pull failed' }
 }
 
 # --- 3. Backend + dashboard ---------------------------------------------------------------
