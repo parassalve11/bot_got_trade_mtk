@@ -114,6 +114,7 @@ Push-Location (Join-Path $Dir 'frontend')
 npm run build
 if ($LASTEXITCODE -ne 0) { throw 'Dashboard build failed' }
 Pop-Location
+[Environment]::SetEnvironmentVariable('BYTEFX_WEB_HOST', '0.0.0.0', 'Machine')  # dashboard reachable from outside
 & (Join-Path $Dir 'backend\scripts\register-tasks.ps1') -Roles api, worker, web
 foreach ($t in 'BYTEFX-api', 'BYTEFX-worker', 'BYTEFX-web') { Start-ScheduledTask -TaskName $t }
 Write-Host 'BYTEFX is running. Dashboard: http://<this server public IP>:72' -ForegroundColor Green
