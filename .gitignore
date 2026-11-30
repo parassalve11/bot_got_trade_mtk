@@ -16,6 +16,3 @@ next-env.d.ts
 Thumbs.db
 .vscode/
 .idea/
-
-
-cd C:\bytefx\backend; .venv\Scripts\python.exe -c "import MetaTrader5 as m; print(m.initialize(), m.last_error())"
