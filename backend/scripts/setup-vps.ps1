@@ -43,9 +43,14 @@ function Install-FromUrl([string]$Name, [string]$Url, [string]$InstallerArgs) {
 $py = 'C:\Program Files\Python313\python.exe'
 if (-not (Test-Path $py)) {
     $links = (Invoke-WebRequest 'https://www.python.org/ftp/python/' -UseBasicParsing).Links.href
-    $ver = $links | Where-Object { $_ -match '^3\.13\.\d+/$' } | ForEach-Object { [version]$_.TrimEnd('/') } |
-        Sort-Object -Descending | Select-Object -First 1
-    Install-FromUrl "Python $ver" "https://www.python.org/ftp/python/$ver/python-$ver-amd64.exe" '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0'
+    # Late 3.13.x releases are source-only: take the newest one that has a Windows installer.
+    $url = $null
+    foreach ($ver in ($links | Where-Object { $_ -match '^3\.13\.\d+/$' } | ForEach-Object { [version]$_.TrimEnd('/') } | Sort-Object -Descending)) {
+        $try = "https://www.python.org/ftp/python/$ver/python-$ver-amd64.exe"
+        try { Invoke-WebRequest -Uri $try -Method Head -UseBasicParsing | Out-Null; $url = $try; break } catch { }
+    }
+    if (-not $url) { throw 'No Python 3.13 Windows installer found on python.org' }
+    Install-FromUrl 'Python 3.13' $url '/quiet InstallAllUsers=1 PrependPath=1 Include_test=0'
 }
 if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
     $sums = (Invoke-WebRequest 'https://nodejs.org/dist/latest-v22.x/SHASUMS256.txt' -UseBasicParsing).Content
