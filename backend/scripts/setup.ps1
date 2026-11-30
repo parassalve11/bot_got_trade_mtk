@@ -1,5 +1,5 @@
 param([string]$Python = 'python')
-$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Continue'  # native tools (pip) write notices to stderr; exit codes are checked below
 $projectRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location -LiteralPath $projectRoot
 & $Python -c 'import sys; assert (3,11) <= sys.version_info[:2] < (3,14), "Use 64-bit Python 3.11-3.13"; assert sys.maxsize > 2**32, "Use 64-bit Python"'
