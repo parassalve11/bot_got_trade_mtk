@@ -25,7 +25,9 @@ export async function POST(request: NextRequest) {
   const response = NextResponse.json({ role: data.role });
   response.cookies.set(SESSION_COOKIE, data.token, {
     httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
+    // Secure cookies are dropped by browsers on plain-http pages other than localhost (e.g. a VPS
+    // at http://<ip>:72), so follow the protocol the browser actually used.
+    secure: (request.headers.get("x-forwarded-proto") ?? request.nextUrl.protocol.replace(":", "")) === "https",
     sameSite: "strict",
     path: "/",
     maxAge: Math.max(60, Math.floor(data.expires_at - Date.now() / 1000)),
