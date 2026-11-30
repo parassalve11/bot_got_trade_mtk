@@ -33,6 +33,17 @@ def bot_running(db) -> bool:
     return bool(db.get_state("bot_running", True))
 
 
+def strict_risk(db) -> bool:
+    """1% risk lock. On (default): a minimum lot that risks more than the cap is skipped.
+    Off: the minimum lot is always taken, even when it risks more than 1% (testing on demo)."""
+    return bool(db.get_state("strict_risk", True))
+
+
+def set_strict_risk(db, on: bool, actor: str = "cli"):
+    db.set_state("strict_risk", on)
+    db.audit("strict_risk_on" if on else "strict_risk_off", {"by": actor})
+
+
 def set_bot_running(db, running: bool, actor: str = "cli", note: str = ""):
     if running:
         if db.operations(["UNKNOWN", "SENDING"]):

@@ -12,6 +12,8 @@ const POST_PATHS = new Set([
   "strategies/mode",
   "bot/start",
   "bot/stop",
+  "risk/strict/on",
+  "risk/strict/off",
 ]);
 
 async function forward(request: NextRequest, path: string[], method: "GET" | "POST") {

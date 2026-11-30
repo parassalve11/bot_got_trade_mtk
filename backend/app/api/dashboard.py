@@ -241,7 +241,8 @@ def overview(request: Request):
                   "entries": daily.get("entry_attempts", 0), "max_entries": settings.max_daily_entries,
                   "paused_by_loss": bool(daily.get("paused"))},
         "limits": {"max_open_positions": settings.max_open_positions, "max_risk_percent": settings.max_risk_percent,
-                   "max_total_risk_percent": settings.max_total_risk_percent},
+                   "max_total_risk_percent": settings.max_total_risk_percent,
+                   "strict_risk": control.strict_risk(db)},
         "positions": positions,
         "signals": _signals(db, 8),
         "summary": _summary(_closed_positions(db, groups=groups)),
@@ -380,6 +381,12 @@ def control_action(action: Literal["pause", "resume", "acknowledge-hold"], body:
     else:
         _apply(lambda: control.set_paused(db, action == "pause", body.note, ACTOR))
     return {"ok": True}
+
+
+@router.post("/risk/strict/{state}", dependencies=[Depends(proxy_guard), Depends(admin)])
+def strict_risk_switch(state: Literal["on", "off"], request: Request):
+    control.set_strict_risk(request.app.state.db, state == "on", ACTOR)
+    return {"ok": True, "strict_risk": state == "on"}
 
 
 @router.post("/positions/close", dependencies=[Depends(proxy_guard), Depends(admin)])

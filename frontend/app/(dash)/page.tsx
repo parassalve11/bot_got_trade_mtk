@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { usePoll } from "@/lib/api";
+import { useState } from "react";
+import { post, usePoll } from "@/lib/api";
 import { ago, money, pct, plClass } from "@/lib/format";
 import type { Overview } from "@/lib/types";
 import { EquityChart } from "@/components/equity-chart";
@@ -69,9 +70,21 @@ export default function OverviewPage() {
               <span className="text-slate-600">Entries today</span>
               <span className="num font-medium">{o ? `${o.daily.entries} / ${o.daily.max_entries}` : "—"}</span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-600">Risk per trade</span>
-              <span className="num font-medium">{o ? `${o.limits.max_risk_percent}% max` : "—"}</span>
+            <div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-600">Risk per trade</span>
+                <span className="flex items-center gap-2">
+                  <span className="num font-medium">
+                    {o ? (o.limits.strict_risk ? `${o.limits.max_risk_percent}% max` : "min lot always") : "—"}
+                  </span>
+                  {o && <RiskLock on={o.limits.strict_risk} pct={o.limits.max_risk_percent} onChanged={refresh} />}
+                </span>
+              </div>
+              {o && !o.limits.strict_risk && (
+                <p className="mt-1 text-xs text-amber-600">
+                  1% lock off: gold/silver trades are taken at the minimum lot even if they risk more than {o.limits.max_risk_percent}%.
+                </p>
+              )}
             </div>
             <div className="flex justify-between text-sm">
               <span className="text-slate-600">Closed bot trades</span>
@@ -95,5 +108,33 @@ export default function OverviewPage() {
         <SignalsTable signals={o?.signals ?? []} />
       </Card>
     </div>
+  );
+}
+
+/** 1% risk lock. On: a minimum lot that would risk too much is skipped. Off: always take it. */
+function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function flip() {
+    setBusy(true);
+    setError(null);
+    try {
+      await post(`risk/strict/${on ? "off" : "on"}`, {});
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+    {error && <span className="text-xs text-rose-600">{error}</span>}
+    <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip}
+      title={on ? `${pct}% lock ON - click to allow bigger minimum-lot trades` : `${pct}% lock OFF - click to turn it back on`}
+      className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${on ? "bg-emerald-500" : "bg-slate-300"}`}>
+      <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />
+    </button>
+    </>
   );
 }

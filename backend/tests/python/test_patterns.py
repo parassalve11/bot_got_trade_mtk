@@ -166,3 +166,16 @@ def test_symbol_min_lot_cap_overrides_the_global_cap(env):
     env.worker.tick()
     assert env.broker.live and env.broker.live[0].volume == 0.01  # allowed for this symbol only
     assert 5 < env.db.open_positions()[0]["risk_budget"] <= 10
+
+
+def test_risk_lock_off_takes_the_minimum_lot_beyond_the_cap(env):
+    from app import control
+
+    capital(env, 1000, 0)  # cap 0%: with the lock on, the minimum lot is never allowed
+    bars, base = eurusd_bars(env)
+    control.set_strict_risk(env.db, False, "test")
+    run_engine(env, bars, base)
+    env.worker.tick()
+    assert env.broker.live and env.broker.live[0].volume == 0.01
+    assert env.db.open_positions()[0]["risk_budget"] > 1000 * 0.005
+    assert control.strict_risk(env.db) is False
