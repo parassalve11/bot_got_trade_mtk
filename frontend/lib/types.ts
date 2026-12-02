@@ -16,6 +16,9 @@ export type Signal = {
   status: string;
   reason: string | null;
   group?: Group;
+  /** Entry signals that opened a trade: that trade's result (MT5 deal profit if closed, floating if open). */
+  trade_state?: "open" | "closed";
+  profit?: number | null;
 };
 
 export type OpenPosition = {

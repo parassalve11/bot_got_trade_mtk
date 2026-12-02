@@ -1,4 +1,5 @@
 import { dateTime, money, plClass, price } from "@/lib/format";
+import { sectionLabel } from "@/lib/sections";
 import type { ClosedPosition, Summary } from "@/lib/types";
 import { Badge, Empty, SideBadge, Table, Td } from "@/components/ui";
 
@@ -17,10 +18,14 @@ export function summarize(rows: ClosedPosition[]): Summary {
   };
 }
 
-export function ClosedTradesTable({ rows, empty = "No closed trades yet." }: { rows: ClosedPosition[]; empty?: string }) {
+export function ClosedTradesTable({ rows, empty = "No closed trades yet.", showSection = false }: {
+  rows: ClosedPosition[];
+  empty?: string;
+  showSection?: boolean;
+}) {
   if (!rows.length) return <Empty>{empty}</Empty>;
   return (
-    <Table head={["#", "Opened", "Closed", "Symbol", "Side", "Lots", "Entry", "Exit", "Result", "Profit / Loss", "Strategy"]}>
+    <Table head={["#", "Opened", "Closed", "Symbol", "Side", "Lots", "Entry", "Exit", "Result", "Profit / Loss", "Strategy", ...(showSection ? ["Section"] : [])]}>
       {rows.map((t, i) => (
         <tr key={`${t.instance}:${t.trade_id}`}>
           <Td className="num text-slate-500">{rows.length - i}</Td>
@@ -34,6 +39,7 @@ export function ClosedTradesTable({ rows, empty = "No closed trades yet." }: { r
           <Td>{t.profit === null ? <Badge>Pending</Badge> : t.profit > 0 ? <Badge tone="green">Win</Badge> : <Badge tone="red">Loss</Badge>}</Td>
           <Td className={`num font-semibold ${plClass(t.profit)}`}>{money(t.profit, "USD", true)}</Td>
           <Td className="text-slate-600">{t.instance}</Td>
+          {showSection && <Td className="text-slate-600">{sectionLabel(t.group)}</Td>}
         </tr>
       ))}
     </Table>

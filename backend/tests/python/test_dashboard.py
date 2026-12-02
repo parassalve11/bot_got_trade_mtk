@@ -156,3 +156,18 @@ def test_bot_waits_for_start_after_pc_was_off(env):
     assert control.bot_running(env.db) is True
     assert control.stop_after_long_offline(env.db, 1000.0 + 3600) is True  # PC was off for an hour
     assert control.bot_running(env.db) is False
+
+
+def test_signal_shows_its_trade_result_and_section(dash, env):
+    env.enqueue()
+    env.worker.tick()
+    record = env.db.open_positions()[0]
+    env.db.set_state("account_snapshot", {"positions": [{"identifier": record["identifier"], "profit": 12.5}]})
+    token = login(dash, MASTER).json()["token"]
+    entry = next(s for s in call(dash, "GET", "/signals", token).json()["signals"] if s["event"] == "entry")
+    assert entry["trade_state"] == "open" and entry["profit"] == 12.5
+    assert entry["group"] in ("swing", "intraday", "scalping")
+    env.db.close_position(record["instance"], record["trade_id"], 1.0)
+    env.db.set_state("deal_history", {str(record["identifier"]): {"profit": -4.0, "close_price": 1.1}})
+    entry = next(s for s in call(dash, "GET", "/signals", token).json()["signals"] if s["event"] == "entry")
+    assert entry["trade_state"] == "closed" and entry["profit"] == -4.0

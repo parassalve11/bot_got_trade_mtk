@@ -1,11 +1,12 @@
 "use client";
 
-/** One dashboard section ("intraday" or "scalping"): its strategies, trades and signals only. */
+/** One dashboard section ("swing", "intraday" or "scalping"): its strategies, trades and signals only. */
 
 import Link from "next/link";
 import { useMemo, type ReactNode } from "react";
 import { usePoll } from "@/lib/api";
 import { money, pct, plClass, tfLabel } from "@/lib/format";
+import { groupOf } from "@/lib/sections";
 import type { ClosedPosition, Group, OpenPosition, Signal, Strategy, Summary } from "@/lib/types";
 import { OpenPositionsTable } from "@/components/positions-table";
 import { SignalsTable } from "@/components/signals-list";
@@ -33,19 +34,19 @@ export function GroupPage({ group, title, intro, label }: {
   group: Group;
   title: string;
   intro: ReactNode;
-  label: string;  // e.g. "15-minute" / "5-minute"
+  label: string;  // e.g. "1-hour" / "15-minute" / "5-minute"
 }) {
   const positions = usePoll<Positions>("positions", 15_000);
   const strategies = usePoll<{ strategies: Strategy[] }>("strategies", 30_000);
   const signals = usePoll<{ signals: Signal[] }>("signals?limit=200", 30_000);
 
-  const open = useMemo(() => (positions.data?.open ?? []).filter((p) => p.group === group), [positions.data, group]);
-  const closed = useMemo(() => (positions.data?.closed ?? []).filter((c) => c.group === group), [positions.data, group]);
+  const open = useMemo(() => (positions.data?.open ?? []).filter((p) => groupOf(p) === group), [positions.data, group]);
+  const closed = useMemo(() => (positions.data?.closed ?? []).filter((c) => groupOf(c) === group), [positions.data, group]);
   const streams = useMemo(
-    () => (strategies.data?.strategies ?? []).filter((s) => s.group === group),
+    () => (strategies.data?.strategies ?? []).filter((s) => groupOf(s) === group),
     [strategies.data, group],
   );
-  const sigs = useMemo(() => (signals.data?.signals ?? []).filter((s) => s.group === group), [signals.data, group]);
+  const sigs = useMemo(() => (signals.data?.signals ?? []).filter((s) => groupOf(s) === group), [signals.data, group]);
 
   const all = summarize(closed);
   const today = summarize(closed.filter((c) => (c.closed_at ?? 0) >= startOfToday()));

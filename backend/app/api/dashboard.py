@@ -183,7 +183,19 @@ def _summary(rows):
     }
 
 
-def _signals(db, limit):
+def _trade_results(db, groups):
+    """(instance, trade_id) -> the trade's profit/loss: MT5 deal result if closed, floating profit if open."""
+    open_rows, _ = _open_positions(db, groups)
+    out = {(r["instance"], r["trade_id"]): {"trade_state": "closed", "profit": r["profit"]}
+           for r in _closed_positions(db, groups=groups)}
+    out.update({(r["instance"], r["trade_id"]): {"trade_state": "open", "profit": r["profit"]} for r in open_rows})
+    return out
+
+
+def _signals(db, limit, groups=None):
+    """Latest signals. Entry signals that opened a trade carry that trade's profit/loss and state."""
+    groups = groups or {}
+    results = _trade_results(db, groups)
     items = []
     for event in db.events(limit):
         try:
@@ -195,7 +207,8 @@ def _signals(db, limit):
             "instance": event["instance"], "symbol": event["symbol"], "broker_symbol": event["broker_symbol"],
             "timeframe": payload.get("timeframe"), "event": event["event_type"], "side": payload.get("side"),
             "price": payload.get("reference_price"), "status": event["status"], "reason": event["error"],
-            "group": _tf_group(payload.get("timeframe")),
+            "group": groups.get(event["instance"]) or _tf_group(payload.get("timeframe")),
+            **(results.get((event["instance"], event["trade_id"]), {}) if event["event_type"] == "entry" else {}),
         })
     for row in db.audit_rows(limit, ["engine_signal_watch_only"]):
         d = row["details"]
@@ -203,7 +216,8 @@ def _signals(db, limit):
             "at": row["at"], "source": "mt5_engine", "instance": _instance_of(d.get("event_id", "")),
             "symbol": d.get("symbol"), "broker_symbol": None, "timeframe": d.get("timeframe"),
             "event": d.get("event"), "side": d.get("side"), "price": d.get("reference_price"),
-            "status": "WATCH_ONLY", "reason": "recorded_only", "group": _tf_group(d.get("timeframe")),
+            "status": "WATCH_ONLY", "reason": "recorded_only",
+            "group": groups.get(_instance_of(d.get("event_id", ""))) or _tf_group(d.get("timeframe")),
         })
     items.sort(key=lambda x: x["at"] or 0, reverse=True)
     return items[:limit]
@@ -244,7 +258,7 @@ def overview(request: Request):
                    "max_total_risk_percent": settings.max_total_risk_percent,
                    "strict_risk": control.strict_risk(db)},
         "positions": positions,
-        "signals": _signals(db, 8),
+        "signals": _signals(db, 8, groups),
         "summary": _summary(_closed_positions(db, groups=groups)),
     }
 
@@ -261,7 +275,7 @@ def positions(request: Request):
 
 @router.get("/signals", dependencies=[Depends(proxy_guard), Depends(session)])
 def signals(request: Request, limit: int = 100):
-    return {"signals": _signals(request.app.state.db, max(1, min(limit, 500)))}
+    return {"signals": _signals(request.app.state.db, max(1, min(limit, 500)), _groups(request))}
 
 
 def _pattern_text(s) -> str:
