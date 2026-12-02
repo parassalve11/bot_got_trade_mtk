@@ -194,6 +194,40 @@
   },
   {
     "enabled": true,
+    "instance": "fp_xauusd",
+    "tv_symbol": "OANDA:XAUUSD",
+    "timeframe": "15",
+    "strategy": "fibpivot",
+    "risk_percent": 0.5,
+    "history_bars": 300,
+    "watch_only": true,
+    "fibpivot": {
+      "target": "t1",
+      "entry_from": 0,
+      "entry_until": 20,
+      "exit_hour": 23,
+      "trade_dir": "Long & Short"
+    }
+  },
+  {
+    "enabled": true,
+    "instance": "fp_xauusd_t2",
+    "tv_symbol": "OANDA:XAUUSD",
+    "timeframe": "15",
+    "strategy": "fibpivot",
+    "risk_percent": 0.5,
+    "history_bars": 300,
+    "watch_only": true,
+    "fibpivot": {
+      "target": "t2",
+      "entry_from": 0,
+      "entry_until": 20,
+      "exit_hour": 23,
+      "trade_dir": "Long & Short"
+    }
+  },
+  {
+    "enabled": true,
     "instance": "gls_xagusd",
     "tv_symbol": "OANDA:XAGUSD",
     "timeframe": "5",

@@ -1,0 +1,211 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © BYTEFX
+//
+// Gold "BUY above / SELL below" levels with Target 1 / Target 2 (Fibonacci pivots).
+//
+// Levels come from the PREVIOUS day (daily session 17:00-17:00 New York, the same day as the MT5 server):
+//   P  = (High + Low + Close) / 3        range = High - Low
+//   BUY above  R1 = P + 0.382 x range    Target 1 = R2 = P + 0.618 x range    Target 2 = R3 = P + range
+//   SELL below S1 = P - 0.382 x range    Target 1 = S2 = P - 0.618 x range    Target 2 = S3 = P - range
+//   Stop loss = P. After Target 1 the stop moves to the entry (break-even).
+// The first candle CLOSE beyond R1 / S1 is the signal (one trade per day), until 13:00 New York.
+// Anything still open is closed at 16:00 New York (day end).
+//
+// Chosen 2026-12-02 from 6 level methods (Gann Square of 9, Camarilla, classic pivots, Fibonacci pivots,
+// previous-day high/low, Asian range) on 2 years of XAUUSD M15 (research/gold_levels.py), then checked
+// in the MT5 Strategy Tester (mql5/FibPivotLevels.mq5), half closed at T1 and half at T2:
+//   2 years, 1-minute OHLC : 415 trades, Target 1 hit 69%, Target 2 hit 19%, +25.5R, profit factor 1.25, max DD 6.5%
+//   last 12 months, real ticks: 198 trades, Target 1 hit 67%, Target 2 hit 19%,  +9.9R, profit factor 1.19, max DD 6.4%
+// Designed and tested for the 15-minute chart. The edge is small (about +0.05R per trade): it needs
+// many trades and fixed 1% risk; it is not a "sure" signal.
+
+//@version=6
+indicator("BYTEFX Gold Fib Pivot Levels", "BYTEFX Gold Levels", overlay = true, max_labels_count = 200)
+
+// ---------- inputs ----------
+string G1 = "Signals"
+string dirInput    = input.string("Both", "Direction", options = ["Both", "BUY only", "SELL only"], group = G1)
+int    lastEntryNY = input.int(13, "No new entries from (New York hour)", minval = 0, maxval = 16, group = G1,
+     tooltip = "Tested: entries from the 17:00 New York day start until 13:00 New York.")
+int    exitNY      = input.int(16, "Day-end exit (New York hour)", minval = 1, maxval = 16, group = G1)
+
+string G2 = "Display"
+bool   showLines  = input.bool(true, "Show level lines", group = G2)
+bool   showPivot  = input.bool(true, "Show pivot (stop) line", group = G2)
+bool   showMarks  = input.bool(true, "Show BUY / SELL / target marks", group = G2)
+string panelPos   = input.string("Bottom Right", "Panel position",
+     options = ["Bottom Right", "Bottom Left", "Top Right", "Top Left", "Middle Right"], group = G2)
+string panelSize  = input.string("Normal", "Panel text size", options = ["Small", "Normal", "Large"], group = G2)
+
+// ---------- colours (as in the reference panel) ----------
+color SELL_BG = #E53935
+color BUY_BG  = #2E7D32
+color TGT_BG  = #E6B800
+color SL_BG   = #455A64
+color HEAD_BG = #1E293B
+color TXT     = color.white
+color TXT_DK  = #111111
+
+// ---------- previous-day levels (no repaint: [1] with lookahead) ----------
+[ph, pl, pc] = request.security(syminfo.tickerid, "D", [high[1], low[1], close[1]], lookahead = barmerge.lookahead_on)
+float pp = (ph + pl + pc) / 3
+float rg = ph - pl
+float r1 = pp + 0.382 * rg
+float r2 = pp + 0.618 * rg
+float r3 = pp + rg
+float s1 = pp - 0.382 * rg
+float s2 = pp - 0.618 * rg
+float s3 = pp - rg
+
+bool newDay = ta.change(time("D")) != 0
+int  hNY    = hour(time, "America/New_York")
+// Day starts 17:00 NY. Entries allowed from 17:00 until lastEntryNY; day-end exit at exitNY.
+bool entryWindow = hNY >= 17 or hNY < lastEntryNY
+bool dayEnd      = hNY >= exitNY and hNY < 17
+
+// ---------- trade state ----------
+var bool  tradedToday = false
+var int   side   = 0        // 1 BUY, -1 SELL, 0 none
+var bool  live   = false    // trade still running
+var float entry  = na
+var float tp1    = na
+var float tp2    = na
+var float stop   = na
+var bool  t1Hit  = false
+var bool  t2Hit  = false
+var string status = "Waiting for a signal"
+
+bool buySignal  = false
+bool sellSignal = false
+bool t1Now      = false
+bool t2Now      = false
+bool stopNow    = false
+
+if newDay
+    tradedToday := false
+    live := false
+    side := 0
+    t1Hit := false
+    t2Hit := false
+    entry := na
+    status := "Waiting for a signal"
+
+// manage the open trade on candles after the entry candle (stop first if one candle touches both)
+if live and not newDay
+    bool hitStop = side == 1 ? low <= stop : high >= stop
+    bool hitT1   = not t1Hit and (side == 1 ? high >= tp1 : low <= tp1)
+    bool hitT2   = side == 1 ? high >= tp2 : low <= tp2
+    if hitStop
+        live := false
+        stopNow := true
+        status := t1Hit ? "T1 won · runner closed at entry" : "Stopped out"
+    else
+        if hitT1
+            t1Hit := true
+            t1Now := true
+            stop := entry
+            status := "T1 HIT · stop moved to entry"
+        if t1Hit and hitT2
+            t2Hit := true
+            t2Now := true
+            live := false
+            status := "T2 HIT · both targets done"
+    if live and dayEnd
+        live := false
+        status := "Closed at day end"
+
+// new signal: first close beyond R1 / S1 today, confirmed candle only.
+// One trade per day. A trigger blocked by Direction does not use up the day (as tested).
+bool canTrade = not tradedToday and entryWindow and barstate.isconfirmed and not na(r1)
+bool upCross  = close > r1 and (newDay or close[1] <= r1)
+bool dnCross  = close < s1 and (newDay or close[1] >= s1)
+if canTrade
+    buySignal  := upCross and dirInput != "SELL only"
+    sellSignal := not buySignal and dnCross and dirInput != "BUY only"
+    if buySignal or sellSignal
+        tradedToday := true
+        live := true
+        side := buySignal ? 1 : -1
+        entry := close
+        tp1 := buySignal ? r2 : s2
+        tp2 := buySignal ? r3 : s3
+        stop := pp
+        t1Hit := false
+        t2Hit := false
+        status := "Running"
+// ---------- lines ----------
+plot(showLines and not newDay ? r3 : na, "Target 2 (R3)", color.new(BUY_BG, 30), 1, plot.style_linebr)
+plot(showLines and not newDay ? r2 : na, "Target 1 (R2)", color.new(BUY_BG, 30), 1, plot.style_linebr)
+plot(showLines and not newDay ? r1 : na, "BUY above (R1)", BUY_BG, 2, plot.style_linebr)
+plot(showLines and showPivot and not newDay ? pp : na, "Pivot / stop (P)", color.new(SL_BG, 20), 1, plot.style_linebr)
+plot(showLines and not newDay ? s1 : na, "SELL below (S1)", SELL_BG, 2, plot.style_linebr)
+plot(showLines and not newDay ? s2 : na, "Target 1 (S2)", color.new(SELL_BG, 30), 1, plot.style_linebr)
+plot(showLines and not newDay ? s3 : na, "Target 2 (S3)", color.new(SELL_BG, 30), 1, plot.style_linebr)
+
+plotshape(showMarks and buySignal, "BUY", shape.labelup, location.belowbar, BUY_BG, text = "BUY", textcolor = TXT, size = size.small)
+plotshape(showMarks and sellSignal, "SELL", shape.labeldown, location.abovebar, SELL_BG, text = "SELL", textcolor = TXT, size = size.small)
+plotshape(showMarks and t1Now and side == 1, "Target 1 hit (BUY)", shape.diamond, location.abovebar, TGT_BG, text = "T1", textcolor = TXT_DK, size = size.tiny)
+plotshape(showMarks and t1Now and side == -1, "Target 1 hit (SELL)", shape.diamond, location.belowbar, TGT_BG, text = "T1", textcolor = TXT_DK, size = size.tiny)
+plotshape(showMarks and t2Now and side == 1, "Target 2 hit (BUY)", shape.diamond, location.abovebar, TGT_BG, text = "T2", textcolor = TXT_DK, size = size.tiny)
+plotshape(showMarks and t2Now and side == -1, "Target 2 hit (SELL)", shape.diamond, location.belowbar, TGT_BG, text = "T2", textcolor = TXT_DK, size = size.tiny)
+plotshape(showMarks and stopNow, "Stop hit", shape.xcross, location.abovebar, SL_BG, size = size.tiny)
+
+// ---------- alerts ----------
+string px = "#.##"
+alertcondition(buySignal, "BUY signal", "XAUUSD BUY above R1 - check the panel for targets")
+alertcondition(sellSignal, "SELL signal", "XAUUSD SELL below S1 - check the panel for targets")
+alertcondition(t1Now, "Target 1 hit", "XAUUSD Target 1 hit - stop moved to entry")
+alertcondition(t2Now, "Target 2 hit", "XAUUSD Target 2 hit")
+alertcondition(stopNow, "Stop hit", "XAUUSD stop hit")
+if buySignal or sellSignal
+    alert(syminfo.ticker + (buySignal ? " BUY above " + str.tostring(r1, px) : " SELL below " + str.tostring(s1, px)) +
+         " | entry " + str.tostring(entry, px) + " | T1 " + str.tostring(tp1, px) + " | T2 " + str.tostring(tp2, px) +
+         " | SL " + str.tostring(stop, px), alert.freq_once_per_bar_close)
+
+// ---------- panel ----------
+f_pos(string p) =>
+    switch p
+        "Bottom Left"  => position.bottom_left
+        "Top Right"    => position.top_right
+        "Top Left"     => position.top_left
+        "Middle Right" => position.middle_right
+        => position.bottom_right
+
+f_size(string s) =>
+    switch s
+        "Small" => size.small
+        "Large" => size.large
+        => size.normal
+
+var table panel = table.new(f_pos(panelPos), 2, 9, border_width = 1, border_color = color.new(color.white, 60))
+
+f_row(int row, string caption, float value, color bg, color fg, string note = "") =>
+    string sz = f_size(panelSize)
+    table.cell(panel, 0, row, caption, text_color = fg, bgcolor = bg, text_size = sz, text_halign = text.align_center)
+    table.cell(panel, 1, row, str.tostring(value, px) + note, text_color = fg, bgcolor = bg, text_size = sz, text_halign = text.align_center)
+
+if barstate.islast
+    table.clear(panel, 0, 0, 1, 8)
+    string sz = f_size(panelSize)
+    table.cell(panel, 0, 0, syminfo.ticker + " · Fib levels", text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+    table.cell(panel, 1, 0, timeframe.period == "15" ? "15m" : timeframe.period + " (tested on 15m)", text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+    if side == 0
+        // no trade yet today: show both sides
+        f_row(1, "BUY Above", r1, BUY_BG, TXT)
+        f_row(2, "Target 1", r2, TGT_BG, TXT_DK)
+        f_row(3, "Target 2", r3, TGT_BG, TXT_DK)
+        f_row(4, "SELL Below", s1, SELL_BG, TXT)
+        f_row(5, "Target 1", s2, TGT_BG, TXT_DK)
+        f_row(6, "Target 2", s3, TGT_BG, TXT_DK)
+        f_row(7, "Stop loss", pp, SL_BG, TXT)
+        table.cell(panel, 0, 8, "Status", text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+        table.cell(panel, 1, 8, status, text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+    else
+        // today's trade, like the reference panel
+        f_row(1, side == 1 ? "BUY Above" : "SELL Below", side == 1 ? r1 : s1, side == 1 ? BUY_BG : SELL_BG, TXT)
+        f_row(2, "Target 1", tp1, TGT_BG, TXT_DK, t1Hit ? "  ✔" : "")
+        f_row(3, "Target 2", tp2, TGT_BG, TXT_DK, t2Hit ? "  ✔" : "")
+        f_row(4, t1Hit ? "Stop (entry)" : "Stop loss", stop, SL_BG, TXT)
+        f_row(5, "Entry", entry, HEAD_BG, TXT)
+        table.cell(panel, 0, 6, "Status", text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+        table.cell(panel, 1, 6, live ? "Running · " + status : status, text_color = TXT, bgcolor = HEAD_BG, text_size = sz)

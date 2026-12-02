@@ -309,6 +309,15 @@ def _breakout_text(s) -> str:
             f"closed before {b.exit_hour:02d}:00 · Risk {s.risk_percent}%")
 
 
+def _fibpivot_text(s) -> str:
+    f = s.fibpivot
+    side = {"Short only": "SELL only", "Long only": "BUY only"}.get(f.trade_dir, "BUY + SELL")
+    target = "Target 1 (R2 / S2)" if f.target == "t1" else "Target 2 (R3 / S3)"
+    return (f"Fibonacci pivot levels from the previous day · {side} · BUY above R1 / SELL below S1 "
+            f"(first close {f.entry_from:02d}:00-{f.entry_until:02d}:00 server time) · stop at the pivot · "
+            f"{target} · closed before {f.exit_hour:02d}:00 · Risk {s.risk_percent}%")
+
+
 def _capital(settings, db, equity):
     """Bot capital as the worker computes it (read-only here)."""
     base = db.get_state("risk_capital_base") or {}
@@ -333,7 +342,8 @@ def strategies(request: Request):
             "symbol_enabled": bool(rule and rule.enabled), "timeframe": s.timeframe, "group": s.group,
             "settings": {"description": _pattern_text(s)} if s.strategy == "patterns" else
                         {"description": _meanrev_text(s)} if s.strategy == "meanrev" else
-                        {"description": _breakout_text(s)} if s.strategy == "breakout" else {
+                        {"description": _breakout_text(s)} if s.strategy == "breakout" else
+                        {"description": _fibpivot_text(s)} if s.strategy == "fibpivot" else {
                          "sensitivity": s.sensitivity, "atr_length": s.atr_length, "stop_mode": s.stop_mode,
                          "stop_atr": s.stop_atr, "target_mode": s.target_mode, "reward_ratio": s.reward_ratio,
                          "opposite_mode": s.opposite_mode, "direction": s.direction, "htf_filter": s.htf_filter,
