@@ -70,6 +70,18 @@ export function GroupPage({ group, title, intro, label }: {
           hint={`won ${money(all.gross_profit)} · lost ${money(all.gross_loss)}`} />
       </div>
 
+      <Card title={`Open ${label} trades (${open.length})`}>
+        <OpenPositionsTable positions={open} onChanged={positions.refresh} />
+      </Card>
+
+      <Card title={`Closed ${label} trades (${closed.length})`}>
+        <ClosedTradesTable rows={closed} empty={`No ${label} trades closed yet.`} />
+      </Card>
+
+      <Card title={`${label} signals`}>
+        <SignalsTable signals={sigs.slice(0, 50)} />
+      </Card>
+
       <Card title={`${label} strategies`}>
         {streams.length ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -121,18 +133,6 @@ export function GroupPage({ group, title, intro, label }: {
           Switch a strategy between Off / Watch / Trade on the{" "}
           <Link href="/strategies" className="font-medium text-indigo-600 hover:underline">Strategies page</Link>.
         </p>
-      </Card>
-
-      <Card title={`Open ${label} trades (${open.length})`}>
-        <OpenPositionsTable positions={open} onChanged={positions.refresh} />
-      </Card>
-
-      <Card title={`Closed ${label} trades (${closed.length})`}>
-        <ClosedTradesTable rows={closed} empty={`No ${label} trades closed yet.`} />
-      </Card>
-
-      <Card title={`${label} signals`}>
-        <SignalsTable signals={sigs.slice(0, 50)} />
       </Card>
     </div>
   );
