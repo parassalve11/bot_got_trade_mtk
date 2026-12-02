@@ -208,4 +208,4 @@ if barstate.islast
         f_row(4, t1Hit ? "Stop (entry)" : "Stop loss", stop, SL_BG, TXT)
         f_row(5, "Entry", entry, HEAD_BG, TXT)
         table.cell(panel, 0, 6, "Status", text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
-        table.cell(panel, 1, 6, live ? "Running · " + status : status, text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
+        table.cell(panel, 1, 6, status, text_color = TXT, bgcolor = HEAD_BG, text_size = sz)
