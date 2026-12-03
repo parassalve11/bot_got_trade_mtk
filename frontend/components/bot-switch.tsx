@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Play, Square } from "lucide-react";
 import { post } from "@/lib/api";
 import { Button } from "@/components/ui";
+import { useViewer } from "@/lib/role";
 
 /** Master Start/Stop. Stopped = no new signals or entries; open trades keep broker SL/TP. */
 export function BotSwitch({ running, onChanged, size = "md" }: {
@@ -14,7 +15,8 @@ export function BotSwitch({ running, onChanged, size = "md" }: {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (running === undefined) return null;
+  const viewer = useViewer();
+  if (running === undefined || viewer) return null;
   const big = size === "lg" ? "px-5 py-2.5 text-base" : "";
 
   async function toggle() {

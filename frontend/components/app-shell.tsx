@@ -8,6 +8,7 @@ import { usePoll } from "@/lib/api";
 import type { Overview } from "@/lib/types";
 import { Badge, Dot } from "@/components/ui";
 import { BotSwitch } from "@/components/bot-switch";
+import { useViewer } from "@/lib/role";
 
 const NAV = [
   { href: "/", label: "Overview", icon: Gauge },
@@ -28,6 +29,7 @@ async function logout() {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const viewer = useViewer();
   const overview = usePoll<Overview>("overview", 15_000);
   const o = overview.data;
   const hold = o?.entries.safety_hold;
@@ -53,7 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <span className="hidden sm:inline">BYTEFX Trader</span>
             </Link>
             <nav className="flex flex-1 gap-1 overflow-x-auto">
-              {NAV.map(({ href, label, icon: Icon }) => {
+              {NAV.filter((n) => !(viewer && n.href === "/controls")).map(({ href, label, icon: Icon }) => {
                 const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
                 return (
                   <Link
@@ -69,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 );
               })}
             </nav>
+            {viewer && <Badge tone="gray">VIEW ONLY</Badge>}
             <BotSwitch running={o?.entries.bot_running} onChanged={overview.refresh} />
             <button onClick={logout} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" title="Sign out">
               <LogOut size={18} />

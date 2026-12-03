@@ -7,6 +7,7 @@ from app.signals.ut_engine import StreamConfig
 
 PROXY = "p" * 40
 MASTER = "Master-Pass-123"
+VIEWER = "Viewer-Pass-456"
 
 
 @pytest.fixture
@@ -15,7 +16,7 @@ def dash(env, tmp_path):
     engine.write_text('[{"instance": "engine", "tv_symbol": "OANDA:EURUSD", "timeframe": "15"},'
                       ' {"instance": "g", "tv_symbol": "OANDA:GBPUSD", "watch_only": true}]')
     env.settings = env.settings.model_copy(update=dict(
-        dash_proxy_secret=SecretStr(PROXY), mt5_password=SecretStr(MASTER),
+        dash_proxy_secret=SecretStr(PROXY), mt5_password=SecretStr(MASTER), dash_viewer_password=SecretStr(VIEWER),
         engine_mode="watch", engine_config_path=engine,
     ))
     env.worker.settings = env.settings
@@ -171,3 +172,28 @@ def test_signal_shows_its_trade_result_and_section(dash, env):
     env.db.set_state("deal_history", {str(record["identifier"]): {"profit": -4.0, "close_price": 1.1}})
     entry = next(s for s in call(dash, "GET", "/signals", token).json()["signals"] if s["event"] == "entry")
     assert entry["trade_state"] == "closed" and entry["profit"] == -4.0
+
+
+def test_viewer_password_alone_signs_in_read_only(dash):
+    res = call(dash, "POST", "/login", json={"password": VIEWER})
+    assert res.status_code == 200 and res.json()["role"] == "viewer"
+    token = res.json()["token"]
+    for path in ("/me", "/overview", "/positions", "/signals", "/strategies", "/config"):
+        assert call(dash, "GET", path, token).status_code == 200, path
+    note = {"note": "viewer tries an action"}
+    for path, body in [("/bot/stop", {}), ("/control/pause", note), ("/risk/strict/on", {}),
+                       ("/positions/close-all", note),
+                       ("/positions/close", note | {"instance": "engine", "trade_id": "x"}),
+                       ("/strategies/mode", note | {"instance": "engine", "tv_symbol": "OANDA:EURUSD", "mode": "off"})]:
+        assert call(dash, "POST", path, token, json=body).status_code == 403, path
+
+
+def test_viewer_password_does_not_unlock_admin_and_master_needs_account(dash):
+    assert login(dash, VIEWER).json()["role"] == "viewer"  # with account fields: still only a viewer
+    assert call(dash, "POST", "/login", json={"password": MASTER}).status_code == 401
+
+
+def test_viewer_password_disabled_when_unset(env):
+    env.settings = env.settings.model_copy(update=dict(dash_proxy_secret=SecretStr(PROXY), mt5_password=SecretStr(MASTER)))
+    with TestClient(create_app(env.settings), client=("127.0.0.1", 1234)) as client:
+        assert call(client, "POST", "/login", json={"password": "anything-long"}).status_code == 401

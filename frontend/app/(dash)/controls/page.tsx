@@ -8,6 +8,7 @@ import type { Overview, RiskConfig } from "@/lib/types";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge, Button, Card, ErrorBanner, Table, Td } from "@/components/ui";
 import { BotSwitch } from "@/components/bot-switch";
+import { useViewer } from "@/lib/role";
 
 type Action = "pause" | "resume" | "acknowledge-hold" | "close-all";
 
@@ -48,6 +49,16 @@ export default function ControlsPage() {
   const [message, setMessage] = useState<string | null>(null);
   const o = overview.data;
   const hold = o?.entries.safety_hold;
+  const viewer = useViewer();
+
+  if (viewer) {
+    return (
+      <div className="space-y-2">
+        <h1 className="text-2xl font-semibold text-slate-900">Controls</h1>
+        <p className="text-sm text-slate-500">You are signed in with view-only access. Controls are not available.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">

@@ -6,6 +6,7 @@ import { money, pct, plClass, tfLabel } from "@/lib/format";
 import type { Strategy, StrategyMode } from "@/lib/types";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge, Card, ErrorBanner } from "@/components/ui";
+import { useViewer } from "@/lib/role";
 
 const MODES: { key: StrategyMode; label: string; help: string }[] = [
   { key: "off", label: "Off", help: "Ignores signals" },
@@ -31,6 +32,7 @@ function Row({ label, value, tone = "" }: { label: string; value: string; tone?:
 export default function StrategiesPage() {
   const { data, error, refresh } = usePoll<{ engine_mode: string; strategies: Strategy[] }>("strategies", 30_000);
   const [change, setChange] = useState<{ s: Strategy; mode: StrategyMode } | null>(null);
+  const viewer = useViewer();
 
   return (
     <div className="space-y-6">
@@ -105,7 +107,7 @@ export default function StrategiesPage() {
               <div className="mt-4">
                 <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
                   {MODES.map((m) => (
-                    <button key={m.key} onClick={() => m.key !== s.mode && setChange({ s, mode: m.key })}
+                    <button key={m.key} onClick={() => !viewer && m.key !== s.mode && setChange({ s, mode: m.key })} disabled={viewer}
                       className={`rounded-md px-2 py-1.5 text-sm font-medium ${
                         s.mode === m.key
                           ? m.key === "trade" ? "bg-emerald-600 text-white" : "bg-white text-slate-900 shadow-sm"

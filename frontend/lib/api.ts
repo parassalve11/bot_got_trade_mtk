@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   bot_unreachable: "The trading bot is not reachable. Check that the PC is on and the bot and tunnel are running.",
   session_expired: "Your session expired. Please sign in again.",
   invalid_mt5_credentials: "Wrong MT5 login, password or server.",
+  view_only_access: "View-only access: this action is not allowed.",
   too_many_attempts_try_again_later: "Too many failed attempts. Try again in 15 minutes.",
   not_found: "Not found. Check the dashboard configuration.",
   dashboard_not_configured: "The dashboard is not configured. Open /api/diagnostics for details.",

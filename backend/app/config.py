@@ -66,6 +66,8 @@ class Settings(BaseSettings):
     # Sign-in uses MT5_LOGIN + MT5_SERVER + MT5_PASSWORD (one role: full access).
     dash_proxy_secret: SecretStr = SecretStr("")
     dash_session_hours: int = Field(default=12, ge=1, le=168)
+    # Optional view-only sign-in (password only): sees everything, cannot change anything.
+    dash_viewer_password: SecretStr = SecretStr("")
     # After the PC was off (bot offline > 10 min) the bot waits for Start instead of trading automatically.
     stop_on_pc_restart: bool = True
 
@@ -96,6 +98,9 @@ class Settings(BaseSettings):
         proxy = self.dash_proxy_secret.get_secret_value()
         if proxy and (len(proxy) < 32 or proxy in secrets):
             raise ValueError("DASH_PROXY_SECRET must be a distinct random value of at least 32 characters")
+        viewer = self.dash_viewer_password.get_secret_value()
+        if viewer and (len(viewer) < 10 or viewer == self.mt5_password.get_secret_value()):
+            raise ValueError("DASH_VIEWER_PASSWORD needs at least 10 characters and must differ from MT5_PASSWORD")
         for value in self.webhook_allowed_ips:
             ip_network(value, strict=False)
         return self

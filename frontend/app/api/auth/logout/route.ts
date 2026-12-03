@@ -6,5 +6,6 @@ export async function POST(request: NextRequest) {
   if (token) await backendFetch("/logout", { method: "POST", token });
   const response = NextResponse.json({ ok: true });
   response.cookies.delete(SESSION_COOKIE);
+  response.cookies.delete("bfx_role");
   return response;
 }

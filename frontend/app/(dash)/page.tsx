@@ -9,6 +9,7 @@ import { EquityChart } from "@/components/equity-chart";
 import { OpenPositionsTable } from "@/components/positions-table";
 import { SignalsTable } from "@/components/signals-list";
 import { Card, ErrorBanner, Stat, SummaryTable } from "@/components/ui";
+import { useViewer } from "@/lib/role";
 
 type EquityPoint = { at: number; balance: number; equity: number };
 
@@ -114,6 +115,7 @@ export default function OverviewPage() {
 /** 1% risk lock. On: a minimum lot that would risk too much is skipped. Off: always take it. */
 function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
+  const viewer = useViewer();
   const [error, setError] = useState<string | null>(null);
   async function flip() {
     setBusy(true);
@@ -130,7 +132,7 @@ function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged:
   return (
     <>
     {error && <span className="text-xs text-rose-600">{error}</span>}
-    <button type="button" role="switch" aria-checked={on} disabled={busy} onClick={flip}
+    <button type="button" role="switch" aria-checked={on} disabled={busy || viewer} onClick={flip}
       title={on ? `${pct}% lock ON - click to allow bigger minimum-lot trades` : `${pct}% lock OFF - click to turn it back on`}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${on ? "bg-emerald-500" : "bg-slate-300"}`}>
       <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />

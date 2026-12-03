@@ -7,9 +7,11 @@ import { dateTime, money, plClass, price } from "@/lib/format";
 import type { OpenPosition } from "@/lib/types";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Empty, SideBadge, Table, Td } from "@/components/ui";
+import { useViewer } from "@/lib/role";
 
 export function OpenPositionsTable({ positions, onChanged }: { positions: OpenPosition[]; onChanged?: () => void }) {
   const [closing, setClosing] = useState<OpenPosition | null>(null);
+  const viewer = useViewer();
   const [message, setMessage] = useState<string | null>(null);
 
   if (!positions.length) return <Empty>No open positions.</Empty>;
@@ -30,12 +32,12 @@ export function OpenPositionsTable({ positions, onChanged }: { positions: OpenPo
             <Td className="text-slate-600">{p.instance}</Td>
             <Td className="text-slate-600">{dateTime(p.opened_at)}</Td>
             <Td>
-              <button
+              {!viewer && <button
                   onClick={() => setClosing(p)}
                   className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50"
                 >
                   <X size={14} /> Close
-                </button>
+                </button>}
             </Td>
           </tr>
         ))}

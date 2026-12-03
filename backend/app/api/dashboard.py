@@ -2,8 +2,9 @@
 
 Security layers, in order:
 1. X-Dash-Proxy-Secret: only the Vercel server knows it; without it every route is 404.
-2. MT5 login: account number, server and master password must match .env (one role, full
-   access). Global lockout after repeated failures.
+2. MT5 login: account number, server and master password must match .env (role "admin", full
+   access), or DASH_VIEWER_PASSWORD alone (role "viewer": read-only, every action is refused).
+   Global lockout after repeated failures.
 3. Opaque session token (only its SHA-256 is stored), expiring after DASH_SESSION_HOURS.
 4. Every state-changing action requires an audit note.
 The API never calls MT5; the worker publishes snapshots and executes close requests.
@@ -51,13 +52,17 @@ def session(request: Request) -> dict:
     return found
 
 
-admin = session  # Single role: every signed-in session has full access.
+def admin(current: dict = Depends(session)) -> dict:
+    """State-changing routes: only the MT5 master-password session; viewers get 403."""
+    if current["role"] != "admin":
+        raise HTTPException(403, "view_only_access")
+    return current
 
 
 class LoginBody(BaseModel):
-    login: int = Field(gt=0)
+    login: int | None = Field(default=None, gt=0)    # omitted for the view-only password
     password: str = Field(min_length=1, max_length=128)
-    server: str = Field(min_length=1, max_length=128)
+    server: str | None = Field(default=None, max_length=128)
 
 
 class NoteBody(BaseModel):
@@ -88,8 +93,10 @@ def login(body: LoginBody, request: Request):
     failures = [t for t in db.get_state("dash_login_failures", []) if now - t < LOCKOUT_SECONDS]
     if len(failures) >= LOCKOUT_FAILURES:
         raise HTTPException(429, "too_many_attempts_try_again_later")
-    account_ok = body.login == settings.mt5_login and body.server.strip() == settings.mt5_server
-    role = "admin" if _matches(body.password, settings.mt5_password) and account_ok else None
+    account_ok = body.login == settings.mt5_login and (body.server or "").strip() == settings.mt5_server
+    master_ok = _matches(body.password, settings.mt5_password)
+    viewer_ok = _matches(body.password, settings.dash_viewer_password)
+    role = "admin" if master_ok and account_ok else "viewer" if viewer_ok else None
     if role is None:
         db.set_state("dash_login_failures", failures + [now])
         db.audit("dashboard_login_failed", {"login_matches": account_ok}, now)
