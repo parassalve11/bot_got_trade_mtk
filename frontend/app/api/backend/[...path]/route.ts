@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { backendFetch, SESSION_COOKIE } from "@/lib/backend";
 
 // Only these bot endpoints are reachable through the dashboard.
-const GET_PATHS = new Set(["me", "overview", "positions", "signals", "strategies", "equity", "audit", "config"]);
+const GET_PATHS = new Set(["me", "overview", "positions", "signals", "strategies", "equity", "audit", "config", "news"]);
 const POST_PATHS = new Set([
   "control/pause",
   "control/resume",
@@ -14,6 +14,7 @@ const POST_PATHS = new Set([
   "bot/stop",
   "risk/strict/on",
   "risk/strict/off",
+  "news/settings",
 ]);
 
 async function forward(request: NextRequest, path: string[], method: "GET" | "POST") {
