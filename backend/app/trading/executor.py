@@ -3,6 +3,7 @@ import logging
 import math
 import time
 
+from app import news
 from app.api.webhook import check_freshness
 from app.schemas import AUDIT_EVENTS, CLOSE_EVENTS, AlertEnvelope
 from app.trading.broker import BUY, DEAL, DONE, DONE_PARTIAL, GTC, SELL, SLTP
@@ -324,6 +325,17 @@ class Executor:
                 or previous["side"] == sig.side
             ):
                 raise Reject("reversal_previous_trade_mismatch")
+        event = news.blackout(self.db, rule.broker_symbol, now)
+        if event:
+            details = {"instance": sig.instance, "symbol": rule.broker_symbol, "side": sig.side,
+                       "news": news.describe(event), "news_time": event["time"]}
+            if sig.event == "reverse" and previous and previous["status"] == "OPEN":
+                # The old trade still exits on its signal; only the new one is skipped.
+                self.close(row, previous, now)
+                self.db.audit("news_entry_blocked", {**details, "closed_previous": True}, now)
+                return "EXECUTED", "news_blackout_closed_only: " + news.describe(event)
+            self.db.audit("news_entry_blocked", details, now)
+            raise Reject("news_blackout: " + news.describe(event))
         live_records = [p for p in self.db.open_positions() if p["symbol"] == rule.broker_symbol]
         if sig.event == "entry" and live_records:
             mine = [p for p in live_records if p["instance"] == sig.instance]

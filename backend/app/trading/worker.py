@@ -2,6 +2,7 @@ import logging
 import threading
 import time
 
+from app import news
 from app.config import get_settings
 from app.database import Database
 from app.logging_config import configure_logging
@@ -57,6 +58,7 @@ class Worker:
             self.reconciled = clean
             self.process_close_requests()
             self.publish_snapshot(account)
+            self.news_guard()
             ready = bool(
                 clean
                 and account.trade_allowed
@@ -95,6 +97,56 @@ class Worker:
                 continue
             self.db.finish_close_request(request["id"], "CLOSED", now)
             self.db.audit("operator_close_executed", details, now)
+
+    def news_guard(self):
+        """Before high-impact news: close bot trades in profit (or all, per the dashboard setting).
+
+        Uses the snapshot just published; the close goes through the normal close-request path.
+        Mode "profit" keeps checking until the release, so a trade that turns positive is still closed.
+        """
+        try:
+            now = self.clock()
+            cfg = news.get_settings(self.db)
+            if not cfg["enabled"] or cfg["protect_mode"] == "off" or not self.db.get_state("bot_running", True):
+                return
+            snapshot = self.db.get_state("account_snapshot") or {}
+            if now - (snapshot.get("at") or 0) > 30:
+                return
+            live = {p["identifier"]: p for p in snapshot.get("positions", []) if p.get("bot")}
+            done = {k: v for k, v in (self.db.get_state("news_protected") or {}).items()
+                    if now - v.get("at", 0) < 7 * 86400}
+            changed = False
+            for record in self.db.open_positions():
+                event = news.protect_due(self.db, record["symbol"], now, cfg)
+                position = live.get(record["identifier"]) if event else None
+                if position is None:
+                    continue
+                key = f"{record['instance']}|{record['trade_id']}|{int(event['time'])}"
+                if done.get(key, {}).get("action") == "close":
+                    continue
+                profit = float(position.get("profit") or 0.0)
+                details = {"instance": record["instance"], "symbol": record["symbol"], "side": record["side"],
+                           "profit": round(profit, 2), "news": news.describe(event), "news_time": event["time"],
+                           "mode": cfg["protect_mode"]}
+                if cfg["protect_mode"] == "profit" and profit <= 0:
+                    if key not in done:  # log once; keep checking until the release
+                        done[key] = {"at": now, "action": "kept"}
+                        self.db.audit("news_protect_kept", details, now)
+                        changed = True
+                    continue
+                minutes = max(0, round((event["time"] - now) / 60))
+                note = f"News guard: {news.describe(event)} in {minutes} min, P/L {profit:+.2f}"
+                try:
+                    self.db.add_close_request(record["instance"], record["trade_id"], note, "news_guard", now)
+                except ValueError:
+                    pass  # already pending or just closed
+                done[key] = {"at": now, "action": "close"}
+                self.db.audit("news_protect_close", details, now)
+                changed = True
+            if changed:
+                self.db.set_state("news_protected", done)
+        except Exception:
+            log.exception("news_guard_failed")  # never stop the worker over the news filter
 
     def publish_snapshot(self, account):
         """Account/position snapshot for the dashboard; the API never calls MT5 itself."""
@@ -202,6 +254,7 @@ def run_worker(settings=None):
     stop = threading.Event()
     with WorkerLock(db.path.with_suffix(".worker.lock")):
         db.recover_queue()
+        feeder = news.NewsFeeder(db).start()
         if settings.stop_on_pc_restart:
             from app.control import stop_after_long_offline
 
@@ -218,6 +271,7 @@ def run_worker(settings=None):
         except KeyboardInterrupt:
             pass
         finally:
+            feeder.stop.set()
             broker.shutdown()
             worker.heartbeat(False, False, "worker_stopped")
 

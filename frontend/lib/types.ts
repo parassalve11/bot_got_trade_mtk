@@ -176,3 +176,49 @@ export type RiskConfig = {
   trading_mode: string;
   engine_mode: string;
 };
+
+export type Impact = "High" | "Medium" | "Low";
+
+export type NewsEvent = {
+  title: string;
+  country: string;
+  impact: Impact | string;
+  /** Release time, epoch seconds. */
+  time: number;
+  forecast: string;
+  previous: string;
+};
+
+export type Headline = {
+  title: string;
+  source: string;
+  link: string;
+  published: number | null;
+  tags: ("gold" | "silver")[];
+};
+
+export type NewsSettings = {
+  enabled: boolean;
+  impacts: Impact[];
+  block_before_min: number;
+  block_after_min: number;
+  protect_mode: "off" | "profit" | "all";
+  protect_min: number;
+};
+
+export type NewsAction = {
+  id: number;
+  at: number;
+  action: "news_entry_blocked" | "news_protect_close" | "news_protect_kept" | "news_settings_changed";
+  details: Record<string, unknown>;
+};
+
+export type NewsData = {
+  settings: NewsSettings;
+  currencies: string[];
+  symbols_by_currency: Record<string, string[]>;
+  calendar: { fetched_at: number | null; error: string | null; events: NewsEvent[] };
+  headlines: { fetched_at: number | null; error: string | null; items: Headline[] };
+  actions: NewsAction[];
+  now: number;
+};

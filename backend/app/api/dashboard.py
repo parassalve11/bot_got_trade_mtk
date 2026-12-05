@@ -21,7 +21,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from app import control
+from app import control, news
 from app.signals.ut_engine import load_streams
 
 router = APIRouter(prefix="/api/v1/dash")
@@ -440,3 +440,48 @@ def strategy_mode(body: ModeBody, request: Request):
     _apply(lambda: control.set_stream_mode(request.app.state.db, request.app.state.settings, request.app.state.symbols,
                                            stream, body.mode, body.note, ACTOR))
     return {"ok": True, "mode": body.mode}
+
+
+# ---------------------------------------------------------------- news
+NEWS_ACTIONS = ["news_entry_blocked", "news_protect_close", "news_protect_kept", "news_settings_changed"]
+
+
+class NewsSettingsBody(BaseModel):
+    enabled: bool
+    impacts: list[Literal["High", "Medium", "Low"]] = Field(min_length=1, max_length=3)
+    block_before_min: int = Field(ge=0, le=240)
+    block_after_min: int = Field(ge=0, le=240)
+    protect_mode: Literal["off", "profit", "all"]
+    protect_min: int = Field(ge=1, le=240)
+
+
+@router.get("/news", dependencies=[Depends(proxy_guard), Depends(session)])
+def news_feed(request: Request):
+    """Economic calendar (currencies the bot trades), gold/silver headlines, filter settings, recent actions."""
+    db = request.app.state.db
+    symbols = sorted({r.broker_symbol for r in request.app.state.symbols.rules.values() if r.enabled})
+    currencies = sorted(set().union(*(news.symbol_currencies(s) for s in symbols))) if symbols else ["USD"]
+    calendar = db.get_state("news_calendar") or {}
+    headlines = db.get_state("news_headlines") or {}
+    by_currency = {c: [s for s in symbols if c in news.symbol_currencies(s)] for c in currencies}
+    return {
+        "settings": news.get_settings(db),
+        "currencies": currencies,
+        "symbols_by_currency": by_currency,
+        "calendar": {"fetched_at": calendar.get("fetched_at"), "error": calendar.get("error"),
+                     "events": [e for e in calendar.get("events", []) if e["country"] in currencies
+                                and e["impact"] in ("High", "Medium")]},
+        "headlines": {"fetched_at": headlines.get("fetched_at"), "error": headlines.get("error"),
+                      "items": headlines.get("items", [])},
+        "actions": db.audit_rows(40, NEWS_ACTIONS),
+        "now": time.time(),
+    }
+
+
+@router.post("/news/settings", dependencies=[Depends(proxy_guard), Depends(admin)])
+def news_settings(body: NewsSettingsBody, request: Request):
+    db = request.app.state.db
+    values = _apply(lambda: news.validate_settings(body.model_dump()))
+    db.set_state("news_settings", values)
+    db.audit("news_settings_changed", {**values, "by": ACTOR})
+    return {"ok": True, "settings": values}

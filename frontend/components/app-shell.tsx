@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Activity, BarChart3, Clock, Flame, Gauge, LogOut, Radio, ScrollText, Settings2, Timer, Zap } from "lucide-react";
+import { Activity, BarChart3, Clock, Flame, Gauge, LogOut, Newspaper, Radio, ScrollText, Settings2, Timer, Zap } from "lucide-react";
 import { usePoll } from "@/lib/api";
 import type { Overview } from "@/lib/types";
 import { Badge, Dot } from "@/components/ui";
 import { BotSwitch } from "@/components/bot-switch";
+import { NewsBanner } from "@/components/news-banner";
 import { useViewer } from "@/lib/role";
 
 const NAV = [
@@ -16,6 +17,7 @@ const NAV = [
   { href: "/swing", label: "Swing 1H", icon: Clock },
   { href: "/intraday", label: "Intraday 15m", icon: Timer },
   { href: "/scalping", label: "Scalping 5m", icon: Flame },
+  { href: "/news", label: "News", icon: Newspaper },
   { href: "/signals", label: "Signals", icon: Radio },
   { href: "/strategies", label: "Strategies", icon: Activity },
   { href: "/controls", label: "Controls", icon: Settings2 },
@@ -101,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               the Controls page.
             </div>
           )}
+          <NewsBanner />
         </header>
         <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
       </div>
