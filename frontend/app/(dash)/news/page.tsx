@@ -32,7 +32,7 @@ function AlertsButton() {
   if (permission === "unsupported" || (typeof window !== "undefined" && !window.isSecureContext)) {
     return (
       <span className="text-xs text-slate-500">
-        Desktop alerts need https or localhost; the banner and sound still work here.
+        Desktop alerts need https or localhost; the banner still shows here.
       </span>
     );
   }
@@ -156,10 +156,6 @@ export default function NewsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" onClick={() => {
-            const ctx = new AudioContext(); const o = ctx.createOscillator(); o.connect(ctx.destination);
-            o.start(); o.stop(ctx.currentTime + 0.25);
-          }}>Test sound</Button>
           <AlertsButton />
         </div>
       </div>

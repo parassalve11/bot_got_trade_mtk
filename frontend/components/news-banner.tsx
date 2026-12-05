@@ -11,24 +11,7 @@ import type { NewsData, NewsEvent } from "@/lib/types";
 const STAGES = [60, 15, 0];
 const LATE_SECONDS = 180; // a page opened later than this after a stage does not replay it
 
-function beep() {
-  try {
-    const ctx = new AudioContext();
-    [0, 0.25, 0.5].forEach((t, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = i === 2 ? 1046 : 784;
-      gain.gain.setValueAtTime(0.15, ctx.currentTime + t);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + t + 0.22);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(ctx.currentTime + t);
-      osc.stop(ctx.currentTime + t + 0.23);
-    });
-  } catch {
-    /* sound is best effort (browsers block it before the first click) */
-  }
-}
-
+/** Silent desktop pop-up (no sound: the user asked for none). */
 function alertOnce(e: NewsEvent, stage: number, now: number) {
   const key = `news-alert:${e.time}:${e.country}:${e.title}:${stage}`;
   const at = e.time - stage * 60;
@@ -38,9 +21,8 @@ function alertOnce(e: NewsEvent, stage: number, now: number) {
   const body = stage
     ? `High-impact news at ${clock(e.time)}. Check open gold/silver trades.`
     : "Expect fast moves. The bot is not opening new trades on affected symbols.";
-  beep();
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification(title, { body, tag: key });
+    new Notification(title, { body, tag: key, silent: true });
   }
 }
 
