@@ -181,7 +181,7 @@ def test_viewer_password_alone_signs_in_read_only(dash):
     for path in ("/me", "/overview", "/positions", "/signals", "/strategies", "/config"):
         assert call(dash, "GET", path, token).status_code == 200, path
     note = {"note": "viewer tries an action"}
-    for path, body in [("/bot/stop", {}), ("/control/pause", note), ("/risk/strict/on", {}),
+    for path, body in [("/bot/stop", {}), ("/control/pause", note), ("/risk/strict/on", {}), ("/risk/portfolio/off", {}),
                        ("/positions/close-all", note),
                        ("/positions/close", note | {"instance": "engine", "trade_id": "x"}),
                        ("/strategies/mode", note | {"instance": "engine", "tv_symbol": "OANDA:EURUSD", "mode": "off"})]:

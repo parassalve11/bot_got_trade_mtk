@@ -44,6 +44,18 @@ def set_strict_risk(db, on: bool, actor: str = "cli"):
     db.audit("strict_risk_on" if on else "strict_risk_off", {"by": actor})
 
 
+def portfolio_risk(db) -> bool:
+    """Portfolio risk lock. On (default): a new trade is skipped when the stop-loss risk of all open
+    bot trades plus the new one would exceed MAX_TOTAL_RISK_PERCENT. Off: no total-risk cap, so every
+    strategy can take its signal (the per-symbol, open-position and daily-loss limits still apply)."""
+    return bool(db.get_state("portfolio_risk", True))
+
+
+def set_portfolio_risk(db, on: bool, actor: str = "cli"):
+    db.set_state("portfolio_risk", on)
+    db.audit("portfolio_risk_on" if on else "portfolio_risk_off", {"by": actor})
+
+
 def set_bot_running(db, running: bool, actor: str = "cli", note: str = ""):
     if running:
         if db.operations(["UNKNOWN", "SENDING"]):

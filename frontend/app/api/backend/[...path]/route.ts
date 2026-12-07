@@ -14,6 +14,8 @@ const POST_PATHS = new Set([
   "bot/stop",
   "risk/strict/on",
   "risk/strict/off",
+  "risk/portfolio/on",
+  "risk/portfolio/off",
   "news/settings",
 ]);
 

@@ -263,7 +263,7 @@ def overview(request: Request):
                   "paused_by_loss": bool(daily.get("paused"))},
         "limits": {"max_open_positions": settings.max_open_positions, "max_risk_percent": settings.max_risk_percent,
                    "max_total_risk_percent": settings.max_total_risk_percent,
-                   "strict_risk": control.strict_risk(db)},
+                   "strict_risk": control.strict_risk(db), "portfolio_risk": control.portfolio_risk(db)},
         "positions": positions,
         "signals": _signals(db, 8, groups),
         "summary": _summary(_closed_positions(db, groups=groups)),
@@ -418,6 +418,12 @@ def control_action(action: Literal["pause", "resume", "acknowledge-hold"], body:
 def strict_risk_switch(state: Literal["on", "off"], request: Request):
     control.set_strict_risk(request.app.state.db, state == "on", ACTOR)
     return {"ok": True, "strict_risk": state == "on"}
+
+
+@router.post("/risk/portfolio/{state}", dependencies=[Depends(proxy_guard), Depends(admin)])
+def portfolio_risk_switch(state: Literal["on", "off"], request: Request):
+    control.set_portfolio_risk(request.app.state.db, state == "on", ACTOR)
+    return {"ok": True, "portfolio_risk": state == "on"}
 
 
 @router.post("/positions/close", dependencies=[Depends(proxy_guard), Depends(admin)])

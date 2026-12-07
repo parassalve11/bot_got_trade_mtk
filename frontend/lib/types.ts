@@ -104,7 +104,7 @@ export type Overview = {
     max_entries: number;
     paused_by_loss: boolean;
   };
-  limits: { max_open_positions: number; max_risk_percent: number; max_total_risk_percent: number; strict_risk: boolean };
+  limits: { max_open_positions: number; max_risk_percent: number; max_total_risk_percent: number; strict_risk: boolean; portfolio_risk: boolean };
   positions: OpenPosition[];
   signals: Signal[];
   summary: Summary;

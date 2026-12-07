@@ -179,3 +179,33 @@ def test_risk_lock_off_takes_the_minimum_lot_beyond_the_cap(env):
     assert env.broker.live and env.broker.live[0].volume == 0.01
     assert env.db.open_positions()[0]["risk_budget"] > 1000 * 0.005
     assert control.strict_risk(env.db) is False
+
+
+
+def tiny_total_risk_cap(env):
+    env.settings = env.settings.model_copy(update=dict(max_total_risk_percent=0.01))
+    env.worker.settings = env.worker.executor.settings = env.worker.executor.risk.settings = env.settings
+
+
+def test_portfolio_risk_lock_on_skips_a_trade_above_the_total_cap(env):
+    from app import control
+
+    tiny_total_risk_cap(env)
+    assert control.portfolio_risk(env.db) is True
+    bars, base = eurusd_bars(env)
+    run_engine(env, bars, base)
+    env.worker.tick()
+    assert not env.broker.live
+    assert env.db.status()["recent_events"][0]["status"] == "REJECTED"
+
+
+def test_portfolio_risk_lock_off_takes_the_trade(env):
+    from app import control
+
+    tiny_total_risk_cap(env)
+    control.set_portfolio_risk(env.db, False, "test")
+    bars, base = eurusd_bars(env)
+    run_engine(env, bars, base)
+    env.worker.tick()
+    assert env.broker.live and env.db.open_positions()[0]["instance"] == "cp_eurusd"
+    assert control.portfolio_risk(env.db) is False

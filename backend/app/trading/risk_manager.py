@@ -258,7 +258,7 @@ class RiskManager:
             live = self.tick(pos.symbol, now)
             mark = live.bid if pos.side == "LONG" else live.ask
             open_risk += max(0, -self.broker.profit(pos.side, pos.symbol, pos.volume, mark, pos.sl))
-        if open_risk + risk_budget > capital * self.settings.max_total_risk_percent / 100 + 1e-6:
+        if self.db.get_state("portfolio_risk", True) and open_risk + risk_budget > capital * self.settings.max_total_risk_percent / 100 + 1e-6:
             raise Reject("portfolio_risk_limit")
         request = dict(
             action=DEAL,

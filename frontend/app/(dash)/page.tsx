@@ -78,12 +78,34 @@ export default function OverviewPage() {
                   <span className="num font-medium">
                     {o ? (o.limits.strict_risk ? `${o.limits.max_risk_percent}% max` : "min lot always") : "—"}
                   </span>
-                  {o && <RiskLock on={o.limits.strict_risk} pct={o.limits.max_risk_percent} onChanged={refresh} />}
+                  {o && (
+                    <RiskLock on={o.limits.strict_risk} path="risk/strict" onChanged={refresh}
+                      title={o.limits.strict_risk ? `${o.limits.max_risk_percent}% lock ON - click to allow bigger minimum-lot trades` : `${o.limits.max_risk_percent}% lock OFF - click to turn it back on`} />
+                  )}
                 </span>
               </div>
               {o && !o.limits.strict_risk && (
                 <p className="mt-1 text-xs text-amber-600">
                   1% lock off: gold/silver trades are taken at the minimum lot even if they risk more than {o.limits.max_risk_percent}%.
+                </p>
+              )}
+            </div>
+            <div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-slate-600">Portfolio risk (all open trades)</span>
+                <span className="flex items-center gap-2">
+                  <span className="num font-medium">
+                    {o ? (o.limits.portfolio_risk ? `${o.limits.max_total_risk_percent}% max` : "no limit") : "—"}
+                  </span>
+                  {o && (
+                    <RiskLock on={o.limits.portfolio_risk} path="risk/portfolio" onChanged={refresh}
+                      title={o.limits.portfolio_risk ? "Portfolio lock ON - click so every strategy can take its signal" : "Portfolio lock OFF - click to turn it back on"} />
+                  )}
+                </span>
+              </div>
+              {o && !o.limits.portfolio_risk && (
+                <p className="mt-1 text-xs text-amber-600">
+                  Portfolio lock off: every strategy takes its own signal, even when open trades already risk more than {o.limits.max_total_risk_percent}% together. Max open trades and the daily loss limit still apply.
                 </p>
               )}
             </div>
@@ -112,8 +134,8 @@ export default function OverviewPage() {
   );
 }
 
-/** 1% risk lock. On: a minimum lot that would risk too much is skipped. Off: always take it. */
-function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged: () => void }) {
+/** On/off switch for a risk lock (1% per-trade lock, portfolio lock). Admin only. */
+function RiskLock({ on, path, title, onChanged }: { on: boolean; path: string; title: string; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
   const viewer = useViewer();
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +143,7 @@ function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged:
     setBusy(true);
     setError(null);
     try {
-      await post(`risk/strict/${on ? "off" : "on"}`, {});
+      await post(`${path}/${on ? "off" : "on"}`, {});
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed");
@@ -133,7 +155,7 @@ function RiskLock({ on, pct, onChanged }: { on: boolean; pct: number; onChanged:
     <>
     {error && <span className="text-xs text-rose-600">{error}</span>}
     <button type="button" role="switch" aria-checked={on} disabled={busy || viewer} onClick={flip}
-      title={on ? `${pct}% lock ON - click to allow bigger minimum-lot trades` : `${pct}% lock OFF - click to turn it back on`}
+      title={title}
       className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${on ? "bg-emerald-500" : "bg-slate-300"}`}>
       <span className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />
     </button>
