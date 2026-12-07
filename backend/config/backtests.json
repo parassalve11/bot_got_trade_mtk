@@ -166,29 +166,5 @@
     "gross_loss": null,
     "max_drawdown": -59.0,
     "note": "1R = $10 (1% of $1000). Silver traded in the direction of gold's Asian-range breakout. 17 months (M1 OHLC): 284 trades, 56.7% win, +33.7R."
-  },
-  "fp_xauusd": {
-    "period": "1 Dec 2025 - 30 Nov 2026 (MT5 Strategy Tester, real ticks)",
-    "trades": 198,
-    "wins": 135,
-    "losses": 63,
-    "win_rate": 0.682,
-    "net": 38.25,
-    "gross_profit": 282.6,
-    "gross_loss": -244.4,
-    "max_drawdown": -28.05,
-    "note": "Target 1 half (R2 / S2). 1R = $5 (0.5% of $1000). 2 years (M1 OHLC): 416 trades, 70.9% win, +22.4R. Runs with fp_xauusd_t2 on the same signal."
-  },
-  "fp_xauusd_t2": {
-    "period": "1 Dec 2025 - 30 Nov 2026 (MT5 Strategy Tester, real ticks)",
-    "trades": 212,
-    "wins": 109,
-    "losses": 103,
-    "win_rate": 0.514,
-    "net": 76.6,
-    "gross_profit": 478.85,
-    "gross_loss": -402.25,
-    "max_drawdown": -61.25,
-    "note": "Target 2 half (R3 / S3). 1R = $5 (0.5% of $1000). 2 years (M1 OHLC): 438 trades, 50.9% win, +25.3R. Runs with fp_xauusd on the same signal."
   }
 }
