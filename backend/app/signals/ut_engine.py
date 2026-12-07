@@ -15,6 +15,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
 
 from app.signals.asianbreak import BreakoutSettings
+from app.signals.confluence import ConfluenceSettings
 from app.signals.fibpivot import FibPivotSettings
 from app.signals.meanrev import MeanRevSettings
 from app.signals.patterns import PatternSettings
@@ -56,11 +57,13 @@ class StreamConfig(BaseModel):
     # "meanrev" = 15-minute RSI(2) mean reversion (app/signals/meanrev.py, settings in `meanrev`).
     # "breakout" = gold Asian-range breakout (app/signals/asianbreak.py, settings in `breakout`).
     # "fibpivot" = gold Fibonacci pivot levels (app/signals/fibpivot.py, settings in `fibpivot`).
-    strategy: Literal["ut", "patterns", "meanrev", "breakout", "fibpivot"] = "ut"
+    # "confluence" = Confluence7 trend pullback (app/signals/confluence.py, settings in `confluence`).
+    strategy: Literal["ut", "patterns", "meanrev", "breakout", "fibpivot", "confluence"] = "ut"
     patterns: PatternSettings = Field(default_factory=PatternSettings)
     meanrev: MeanRevSettings = Field(default_factory=MeanRevSettings)
     breakout: BreakoutSettings = Field(default_factory=BreakoutSettings)
     fibpivot: FibPivotSettings = Field(default_factory=FibPivotSettings)
+    confluence: ConfluenceSettings = Field(default_factory=ConfluenceSettings)
 
     @property
     def seconds(self) -> int:

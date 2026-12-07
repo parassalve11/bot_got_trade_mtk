@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from app.control import effective_stream_mode
 from app.schemas import ENTRY_EVENTS, AlertEnvelope
 from app.signals.asianbreak import breakout_state
+from app.signals.confluence import confluence_state, must_exit
 from app.signals.fibpivot import fibpivot_state
 from app.signals.meanrev import meanrev_state
 from app.signals.patterns import pattern_signals
@@ -105,6 +106,8 @@ class SignalEngine:
             return self.poll_breakout(stream, bars, rule, symbol, key, last["time"], close_time, now, watch_only)
         if stream.strategy == "fibpivot":
             return self.poll_fibpivot(stream, bars, rule, symbol, key, last["time"], close_time, now, watch_only)
+        if stream.strategy == "confluence":
+            return self.poll_confluence(stream, bars, rule, symbol, key, last["time"], close_time, now, watch_only)
         signal = signal_series(bars, stream, symbol.tick_size)[-1]
         position = self.journal_position(stream)
         trend = None
@@ -261,6 +264,44 @@ class SignalEngine:
         alert = self.build_alert(stream, action, signal, position, close_time, symbol.tick_size, now)
         return {"alert": alert, "rule": rule, "watch_only": watch_only, "key": key, "candle": candle, "extra": extra}
 
+    def poll_confluence(self, stream, bars, rule, symbol, key, candle, close_time, now, watch_only):
+        """Confluence7: all conditions agree -> entry with a swing stop and a fixed R target; time exits."""
+        cfg = stream.confluence
+        offset = self.settings.mt5_server_utc_offset_seconds
+        position = self.journal_position(stream)
+        action, extra, signal = None, None, None
+        if position:
+            entry_close = int(position["trade_id"].rsplit(":", 2)[-2]) / 1000
+            reason = must_exit(entry_close, close_time, offset, cfg)
+            if reason:
+                action, extra = "time_exit", {"reason": reason}
+                signal = BarSignal(position["side"], bars[-1]["close"], 1.0, None)
+        else:
+            day = int((candle + offset) // 86400)
+            today = 0
+            for p in self.db.positions_history(50):
+                if p["instance"] == stream.instance and p["tv_symbol"] == stream.tv_symbol:
+                    t = int(p["trade_id"].rsplit(":", 2)[-2]) / 1000 - stream.seconds
+                    today += int((t + offset) // 86400) == day
+            mid = self.broker.rates(rule.broker_symbol, "15", 600)
+            high = self.broker.rates(rule.broker_symbol, "60", 1500) if cfg.use_c1 else []
+            state = confluence_state(bars, mid, high, stream.seconds, offset, today, cfg)
+            if state is None:
+                raise Retryable("engine_history_too_short")
+            if state.entry:
+                tick = symbol.tick_size
+                action = "entry"
+                signal = BarSignal(state.entry, state.close, max(1.0, float(math.ceil(state.stop_dist / tick - 1e-9))),
+                                   max(1.0, float(math.ceil(cfg.target_r * state.stop_dist / tick - 1e-9))))
+                sign = 1 if state.entry == "LONG" else -1
+                extra = {"pattern": state.reason, "stop": state.close - sign * state.stop_dist,
+                         "target": state.close + sign * cfg.target_r * state.stop_dist}
+        if not action:
+            self.db.set_state(key, candle)
+            return None
+        alert = self.build_alert(stream, action, signal, position, close_time, symbol.tick_size, now)
+        return {"alert": alert, "rule": rule, "watch_only": watch_only, "key": key, "candle": candle, "extra": extra}
+
     def journal_position(self, stream):
         matches = [
             p
@@ -289,7 +330,8 @@ class SignalEngine:
         context = dict(
             source="mt5_engine",
             strategy={"patterns": "classic_chart_patterns", "meanrev": "mean_reversion_rsi2",
-                      "breakout": "asian_range_breakout", "fibpivot": "fibonacci_pivot_levels"}.get(
+                      "breakout": "asian_range_breakout", "fibpivot": "fibonacci_pivot_levels",
+                      "confluence": "confluence7_trend_pullback"}.get(
                 stream.strategy, "bytefx_ut_multi_asset"),
             version="1.1.0",
             instance=stream.instance,

@@ -325,6 +325,16 @@ def _fibpivot_text(s) -> str:
             f"{target} · closed before {f.exit_hour:02d}:00 · Risk {s.risk_percent}%")
 
 
+def _confluence_text(s) -> str:
+    c = s.confluence
+    side = {"Short only": "SELL only", "Long only": "BUY only"}.get(c.trade_dir, "BUY + SELL")
+    trend = "H1 EMA50/200 trend + " if c.use_c1 else ""
+    return (f"Confluence7 trend pullback · {side} · all must agree: {trend}M15 EMA20/50 + VWAP + ADX ≥ {c.adx_min:g} + "
+            f"RSI dip below {c.rsi_dip:g} then back over 50 + breakout candle · {c.session_from:04d}-{c.session_to:04d} "
+            f"server time, max {c.max_day} a day · stop below the 6-candle swing · target {c.target_r:g}× risk · "
+            f"exit after {c.hold_min // 60}h or {c.day_end:04d} · Risk {s.risk_percent}%")
+
+
 def _capital(settings, db, equity):
     """Bot capital as the worker computes it (read-only here)."""
     base = db.get_state("risk_capital_base") or {}
@@ -350,7 +360,8 @@ def strategies(request: Request):
             "settings": {"description": _pattern_text(s)} if s.strategy == "patterns" else
                         {"description": _meanrev_text(s)} if s.strategy == "meanrev" else
                         {"description": _breakout_text(s)} if s.strategy == "breakout" else
-                        {"description": _fibpivot_text(s)} if s.strategy == "fibpivot" else {
+                        {"description": _fibpivot_text(s)} if s.strategy == "fibpivot" else
+                        {"description": _confluence_text(s)} if s.strategy == "confluence" else {
                          "sensitivity": s.sensitivity, "atr_length": s.atr_length, "stop_mode": s.stop_mode,
                          "stop_atr": s.stop_atr, "target_mode": s.target_mode, "reward_ratio": s.reward_ratio,
                          "opposite_mode": s.opposite_mode, "direction": s.direction, "htf_filter": s.htf_filter,

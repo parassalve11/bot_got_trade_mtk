@@ -181,6 +181,7 @@ class MT5Client:
                 high=float(v["high"]),
                 low=float(v["low"]),
                 close=float(v["close"]),
+                volume=float(v["tick_volume"]),
             )
             for v in values
         ]

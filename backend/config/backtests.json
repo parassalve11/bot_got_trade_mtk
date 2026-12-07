@@ -119,18 +119,6 @@
     "max_drawdown": null,
     "note": "SELL only, target 0.5x pattern height. MT5 1H, $1000 capital, 1% risk, spread included. Last 12 months +0.6R; 2 years: 13 trades 7W/6L +2.9R."
   },
-  "mr_xagusd": {
-    "period": "24 May - 23 Nov 2026 (MT5 Strategy Tester, real ticks)",
-    "trades": 125,
-    "wins": 86,
-    "losses": 39,
-    "win_rate": 0.688,
-    "net": 115.14,
-    "gross_profit": 313.5,
-    "gross_loss": -198.36,
-    "max_drawdown": -54.82,
-    "note": "Scaled to $1000 capital at 1% risk. Unseen last 2 months: 23 trades, 73.9% win, +2.8R. Small sample - demo first."
-  },
   "ab_xauusd": {
     "period": "25 Nov 2025 - 23 Nov 2026 (MT5 Strategy Tester, real ticks)",
     "trades": 181,
@@ -166,5 +154,17 @@
     "gross_loss": null,
     "max_drawdown": -59.0,
     "note": "1R = $10 (1% of $1000). Silver traded in the direction of gold's Asian-range breakout. 17 months (M1 OHLC): 284 trades, 56.7% win, +33.7R."
+  },
+  "c7_xauusd": {
+    "period": "25 Nov 2025 - 25 Nov 2026 (MT5 Strategy Tester, real ticks)",
+    "trades": 82,
+    "wins": 35,
+    "losses": 47,
+    "win_rate": 0.427,
+    "net": 245.47,
+    "gross_profit": 700.72,
+    "gross_loss": -455.25,
+    "max_drawdown": -74.94,
+    "note": "1R = $10 (1% of $1000). 3 years: 2023-24 +1.6R, 2024-25 +26.0R, 2025-26 +24.6R (PF 1.54). Never a losing year."
   }
 }
