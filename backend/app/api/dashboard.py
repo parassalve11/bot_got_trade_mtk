@@ -190,6 +190,15 @@ def _summary(rows):
     }
 
 
+def _result_for(event, results):
+    found = results.get((event["instance"], event["trade_id"]), {})
+    if event["event_type"] == "entry":
+        return found
+    if event["event_type"] in CLOSING_EVENTS and event["status"] == "EXECUTED" and found.get("trade_state") == "closed":
+        return found
+    return {}
+
+
 def _trade_results(db, groups):
     """(instance, trade_id) -> the trade's profit/loss: MT5 deal result if closed, floating profit if open."""
     open_rows, _ = _open_positions(db, groups)
@@ -199,8 +208,12 @@ def _trade_results(db, groups):
     return out
 
 
+CLOSING_EVENTS = {"opposite_signal", "date_end", "daily_loss", "stop_loss", "take_profit"}
+
+
 def _signals(db, limit, groups=None):
-    """Latest signals. Entry signals that opened a trade carry that trade's profit/loss and state."""
+    """Latest signals. Entry signals that opened a trade carry that trade's profit/loss and state; the
+    signal that closed it carries the same final result (so a close row never looks like a missing result)."""
     groups = groups or {}
     results = _trade_results(db, groups)
     items = []
@@ -215,7 +228,7 @@ def _signals(db, limit, groups=None):
             "timeframe": payload.get("timeframe"), "event": event["event_type"], "side": payload.get("side"),
             "price": payload.get("reference_price"), "status": event["status"], "reason": event["error"],
             "group": groups.get(event["instance"]) or _tf_group(payload.get("timeframe")),
-            **(results.get((event["instance"], event["trade_id"]), {}) if event["event_type"] == "entry" else {}),
+            **_result_for(event, results),
         })
     for row in db.audit_rows(limit, ["engine_signal_watch_only"]):
         d = row["details"]

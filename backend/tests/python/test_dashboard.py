@@ -174,6 +174,22 @@ def test_signal_shows_its_trade_result_and_section(dash, env):
     assert entry["trade_state"] == "closed" and entry["profit"] == -4.0
 
 
+def test_close_signal_shows_the_closed_trade_result(dash, env):
+    env.enqueue()
+    env.worker.tick()
+    record = env.db.open_positions()[0]
+    env.enqueue(event="date_end", trade_id=record["trade_id"])
+    env.worker.tick()
+    assert env.db.open_positions() == []
+    env.db.set_state("deal_history", {str(record["identifier"]): {"profit": -7.8, "close_price": 1.1}})
+    token = login(dash, MASTER).json()["token"]
+    rows = call(dash, "GET", "/signals", token).json()["signals"]
+    close = next(s for s in rows if s["event"] == "date_end")
+    entry = next(s for s in rows if s["event"] == "entry")
+    assert close["trade_state"] == "closed" and close["profit"] == -7.8
+    assert entry["profit"] == close["profit"]
+
+
 def test_viewer_password_alone_signs_in_read_only(dash):
     res = call(dash, "POST", "/login", json={"password": VIEWER})
     assert res.status_code == 200 and res.json()["role"] == "viewer"
