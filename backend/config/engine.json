@@ -155,6 +155,7 @@
       "exit_hour": 23,
       "stop_mode": "middle",
       "target_r": 0,
+      "breakeven_r": 2,
       "trade_dir": "Long & Short"
     }
   },

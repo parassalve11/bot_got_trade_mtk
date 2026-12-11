@@ -3,6 +3,9 @@ import json
 from app.trading.broker import DONE, DONE_PARTIAL, SLTP
 from app.trading.errors import Retryable, SafetyError, Uncertain
 
+# Up to three tries to move a stop to breakeven; each try is its own journaled operation.
+BREAKEVEN_KINDS = ("BREAKEVEN", "BREAKEVEN2", "BREAKEVEN3")
+
 
 class Reconciler:
     def __init__(self, executor):
@@ -125,14 +128,16 @@ class Reconciler:
             try:
                 self.executor.positions.assert_owned(record, pos)
                 symbol = self.broker.symbol(pos.symbol)
-                protection = self.db.operation(f"{record['event_pk']}:PROTECT")
-                if protection and protection["status"] == "CONFIRMED":
-                    planned = json.loads(protection["request_json"])
-                    if (
-                        abs(pos.sl - planned["sl"]) < symbol.tick_size * 0.5
-                        and abs(pos.tp - planned["tp"]) < symbol.tick_size * 0.5
-                    ):
-                        record = self.executor.positions.refresh(record, pos)
+                # Our own confirmed stop changes (fill-based protection, breakeven moves) are adopted.
+                for kind in ("PROTECT",) + BREAKEVEN_KINDS:
+                    protection = self.db.operation(f"{record['event_pk']}:{kind}")
+                    if protection and protection["status"] == "CONFIRMED":
+                        planned = json.loads(protection["request_json"])
+                        if (
+                            abs(pos.sl - planned["sl"]) < symbol.tick_size * 0.5
+                            and abs(pos.tp - planned["tp"]) < symbol.tick_size * 0.5
+                        ):
+                            record = self.executor.positions.refresh(record, pos)
                 if pos.sl <= 0 or (record["target_distance"] is not None and pos.tp <= 0):
                     self.executor.hold("managed_position_missing_protection", now)
                     self.executor.protect(self.db.event(record["event_pk"]), record, now)

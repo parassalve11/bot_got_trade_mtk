@@ -17,6 +17,7 @@ input int          InpEntryUntil = 17;    // No new entries from this hour
 input int          InpExitHour   = 23;    // Close the trade at this hour
 input ENUM_AB_STOP InpStop       = AB_MID;// Stop: middle or other side of the range
 input double       InpTargetR    = 0;     // Target in R (0 = none, exit at ExitHour)
+input double       InpBeR        = 0;     // Move the stop to the entry price at +X R (0 = off)
 input int          InpDir        = 0;     // 0 both, 1 BUY only, -1 SELL only
 input double       InpRiskPct    = 1.0;   // Risk per trade (% of balance)
 input int          InpMinBars    = 8;     // Range needs at least this many candles (8 on M15, 24 on M5)
@@ -27,6 +28,7 @@ CTrade trade;
 datetime lastBar = 0;
 long   doneDay = -1;
 ulong  pos = 0; int posDir = 0; double riskMoney = 0; datetime entryT = 0;
+double entryPx = 0, riskPx = 0; bool beDone = false;
 int stN[2], stW[2]; double stR[2], stM[2];
 int csvH = INVALID_HANDLE;
 
@@ -69,6 +71,16 @@ void OnTick()
    if(pos != 0 && (tnow >= exitAt || (long)entryT / 86400 != (long)tnow / 86400))
    {
       if(trade.PositionClose(pos) && trade.ResultRetcode() == TRADE_RETCODE_DONE) Book();
+   }
+   // Breakeven: once price is InpBeR x risk in profit, move the stop to the entry price.
+   if(pos != 0 && InpBeR > 0 && !beDone && riskPx > 0 && PositionSelectByTicket(pos))
+   {
+      double mark = posDir == 1 ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      if(posDir * (mark - entryPx) >= InpBeR * riskPx)
+      {
+         if(trade.PositionModify(pos, entryPx, PositionGetDouble(POSITION_TP)) && trade.ResultRetcode() == TRADE_RETCODE_DONE)
+            beDone = true;
+      }
    }
    datetime cur = iTime(_Symbol, _Period, 0);
    if(cur == lastBar) return;
@@ -113,6 +125,7 @@ void OnTick()
    pos = (ulong)HistoryDealGetInteger(trade.ResultDeal(), DEAL_POSITION_ID);
    if(!PositionSelectByTicket(pos)) { pos = 0; return; }
    posDir = d; entryT = TimeCurrent();
+   entryPx = PositionGetDouble(POSITION_PRICE_OPEN); riskPx = MathAbs(entryPx - sl); beDone = false;
    double l2 = 0;
    if(OrderCalcProfit(ot, _Symbol, PositionGetDouble(POSITION_VOLUME), PositionGetDouble(POSITION_PRICE_OPEN), sl, l2)) riskMoney = -l2;
 }

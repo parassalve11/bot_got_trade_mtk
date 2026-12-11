@@ -249,6 +249,44 @@ class Executor:
             raise Uncertain("protective_modification_not_confirmed")
         self.positions.refresh(record, updated)
 
+    def breakeven(self, row, record, kind, now):
+        """Move this trade's stop to its entry price (target unchanged). Returns True when done.
+
+        A rejected modification only leaves the original stop in place: no safety hold.
+        """
+        pos = self.positions.locate(record)
+        if pos is None:
+            return False
+        self.positions.assert_owned(record, pos)
+        symbol = self.broker.symbol(pos.symbol)
+        sl = round(round(pos.price_open / symbol.tick_size) * symbol.tick_size, symbol.digits)
+        sign = 1 if pos.side == "LONG" else -1
+        if pos.sl > 0 and sign * (pos.sl - sl) >= -symbol.tick_size * 0.5:
+            self.positions.refresh(record, pos)
+            return True  # already at (or beyond) the entry price
+        tick = self.risk.tick(pos.symbol, now)
+        validate_stops(pos.side, sl, pos.tp, tick, symbol, modifying=True)
+        request = dict(
+            action=SLTP,
+            position=pos.ticket,
+            symbol=pos.symbol,
+            sl=sl,
+            tp=pos.tp,
+            magic=self.settings.magic_number,
+            _meta={"identifier": pos.identifier, "side": pos.side},
+        )
+        self.send(row, kind, record["trade_id"], request, now)
+        updated = self.positions.locate(record)
+        if updated is None:
+            self.db.close_position(record["instance"], record["trade_id"], now)
+            return False
+        if abs(updated.sl - sl) >= symbol.tick_size * 0.5:
+            raise Uncertain("breakeven_modification_not_confirmed")
+        self.positions.refresh(record, updated)
+        self.db.audit("breakeven_set", {"instance": record["instance"], "trade_id": record["trade_id"],
+                                        "symbol": pos.symbol, "side": pos.side, "sl": sl}, now)
+        return True
+
     def close(self, row, record, now, *, kind="CLOSE"):
         pos = self.positions.locate(record)
         if pos is None:

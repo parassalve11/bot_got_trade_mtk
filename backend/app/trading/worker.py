@@ -10,7 +10,7 @@ from app.trading.errors import Reject, Retryable, SafetyError, Uncertain
 from app.trading.executor import Executor
 from app.trading.lock import WorkerLock
 from app.trading.mt5_client import MT5Client
-from app.trading.reconciliation import Reconciler
+from app.trading.reconciliation import BREAKEVEN_KINDS, Reconciler
 from app.trading.symbol_mapper import SymbolMapper
 
 log = logging.getLogger(__name__)
@@ -57,6 +57,13 @@ class Worker:
             clean = self.reconciler.run(self.clock())
             self.reconciled = clean
             self.process_close_requests()
+            if clean:
+                try:
+                    self.manage_breakeven()
+                except (SafetyError, Uncertain):
+                    raise  # handled below: safety hold, same as any other uncertain broker change
+                except Exception:
+                    log.exception("breakeven_failed")  # never stop the worker over breakeven
             self.publish_snapshot(account)
             self.news_guard()
             ready = bool(
@@ -97,6 +104,73 @@ class Worker:
                 continue
             self.db.finish_close_request(request["id"], "CLOSED", now)
             self.db.audit("operator_close_executed", details, now)
+
+    def breakeven_streams(self):
+        """instance -> breakeven R for engine streams that use it."""
+        if not self.engine:
+            return {}
+        out = {}
+        for stream in getattr(self.engine, "streams", []):
+            cfg = getattr(stream, "breakout", None)
+            if stream.strategy == "breakout" and cfg and cfg.breakeven_r > 0:
+                out[(stream.instance, stream.tv_symbol)] = cfg.breakeven_r
+        return out
+
+    def manage_breakeven(self):
+        """Move a trade's stop to the entry price once the live quote is `breakeven_r` x risk in profit.
+
+        Checked every worker cycle (like the EA's per-tick check). Once triggered the move is retried
+        (up to 3 journaled tries); a rejected try keeps the original stop, never a global hold.
+        """
+        streams = self.breakeven_streams()
+        if not streams:
+            return
+        now = self.clock()
+        armed = self.db.get_state("breakeven_armed") or {}
+        for record in self.db.open_positions():
+            r = streams.get((record["instance"], record["tv_symbol"]))
+            if not r or not record["stop_distance"]:
+                continue
+            ops = {k: self.db.operation(f"{record['event_pk']}:{k}") for k in BREAKEVEN_KINDS}
+            if any(o and o["status"] == "CONFIRMED" for o in ops.values()):
+                continue
+            kind = next((k for k in BREAKEVEN_KINDS if not ops[k] or ops[k]["status"] == "PREPARED"), None)
+            if kind is None:
+                continue  # all tries rejected: the original stop stays
+            if any(o and o["status"] in ("SENDING", "UNKNOWN") for o in ops.values()):
+                continue  # the reconciler resolves it first
+            key = f"{record['instance']}|{record['trade_id']}"
+            if key not in armed:
+                try:
+                    tick = self.executor.risk.tick(record["symbol"], now)
+                except Retryable:
+                    continue
+                move = (tick.bid - record["entry_price"] if record["side"] == "LONG"
+                        else record["entry_price"] - tick.ask)
+                if move < r * record["stop_distance"]:
+                    continue
+                armed[key] = {"at": now, "next": now, "reason": None}
+                self.db.set_state("breakeven_armed", armed)
+                self.db.audit("breakeven_triggered", {"instance": record["instance"], "trade_id": record["trade_id"],
+                                                      "r": r, "price_move": round(move, 5)}, now)
+            state = armed[key]
+            if now < state["next"]:
+                continue
+            try:
+                self.executor.breakeven(self.db.event(record["event_pk"]), record, kind, now)
+            except Retryable:
+                continue
+            except Reject as exc:
+                state["next"] = now + 15  # e.g. price too close to the entry right now: try again shortly
+                if state.get("reason") != str(exc):
+                    state["reason"] = str(exc)
+                    self.db.audit("breakeven_rejected", {"instance": record["instance"],
+                                                         "trade_id": record["trade_id"], "try": kind,
+                                                         "reason": str(exc)}, now)
+                self.db.set_state("breakeven_armed", armed)
+        live = {f"{p['instance']}|{p['trade_id']}" for p in self.db.open_positions()}
+        if any(k not in live for k in armed):
+            self.db.set_state("breakeven_armed", {k: v for k, v in armed.items() if k in live})
 
     def news_guard(self):
         """Before high-impact news: close bot trades in profit (or all, per the dashboard setting).

@@ -318,6 +318,8 @@ def _breakout_text(s) -> str:
     b = s.breakout
     side = {"Short only": "SELL only", "Long only": "BUY only"}.get(b.trade_dir, "BUY + SELL")
     target = f"target {b.target_r:g}× risk" if b.target_r else "no target"
+    if b.breakeven_r:
+        target += f" · stop moved to entry at +{b.breakeven_r:g}R"
     if b.leader:
         lead = b.leader.split(":")[-1]
         return (f"Follows {lead}: trades in the direction of {lead}'s first close beyond its Asian range "

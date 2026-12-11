@@ -29,6 +29,9 @@ class BreakoutSettings(BaseModel):
     exit_early_min: int = Field(default=15, ge=0, le=120)
     stop_mode: Literal["middle", "opposite"] = "middle"
     target_r: float = Field(default=0, ge=0)          # 0 = no target, exit at the day end
+    # Move the stop to the entry price once price is this many R in profit (0 = off). The worker
+    # checks it every cycle on the live quote (research/ab_tp.py, AsianBreakout.mq5 InpBeR).
+    breakeven_r: float = Field(default=0, ge=0)
     trade_dir: Literal["Long & Short", "Long only", "Short only"] = "Long & Short"
     min_range_bars: int = Field(default=8, ge=1)
     # Gold-led mode: the LEADER's (e.g. "OANDA:XAUUSD") first breakout gives the signal; this
