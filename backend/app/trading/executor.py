@@ -7,7 +7,7 @@ from app import news
 from app.api.webhook import check_freshness
 from app.schemas import AUDIT_EVENTS, CLOSE_EVENTS, AlertEnvelope
 from app.trading.broker import BUY, DEAL, DONE, DONE_PARTIAL, GTC, SELL, SLTP
-from app.trading.errors import Reject, Retryable, SafetyError, Uncertain
+from app.trading.errors import Reject, Retryable, SafetyError, SlippageClosed, Uncertain
 from app.trading.position_manager import PositionManager
 from app.trading.risk_manager import RiskManager, filling_policy, protective_levels, validate_stops
 
@@ -193,8 +193,14 @@ class Executor:
                 abs(price - request["price"])
                 > self.settings.max_deviation_points * symbol.point + symbol.tick_size * 0.5
             ):
-                self.emergency_close(row, record, "post_fill_slippage_limit", now)
-                return
+                # Close just this trade. A failed close still raises and sets the hold.
+                self.close(row, record, now, kind="EMERGENCY_CLOSE")
+                self.db.audit(
+                    "post_fill_slippage_closed",
+                    {"trade_id": record["trade_id"], "requested": request["price"], "filled": price},
+                    now,
+                )
+                raise SlippageClosed("post_fill_slippage_limit_position_closed")
             self.protect(row, record, now)
 
     def protect(self, row, record, now):

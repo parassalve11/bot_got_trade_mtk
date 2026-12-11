@@ -163,13 +163,23 @@ def test_fill_reanchors_levels_and_verifies_modification(env):
     assert abs(pos.price_open - pos.sl - 0.001) < 1e-9
 
 
-def test_excessive_fill_slippage_flattens_and_pauses(env):
+def test_excessive_fill_slippage_flattens_without_pausing(env):
     env.broker.slippage = 0.001
     result = run(env)
-    assert result["status"] == "REVIEW"
+    assert result["status"] == "REJECTED"
+    assert result["error"] == "post_fill_slippage_limit_position_closed"
     assert not env.broker.live
-    assert env.db.get_state("safety_hold")
+    assert not env.db.get_state("safety_hold")
     assert len(env.broker.sent) == 2
+
+
+def test_next_entry_still_trades_after_slippage_close(env):
+    env.broker.slippage = 0.001
+    assert run(env)["status"] == "REJECTED"
+    env.broker.slippage = 0.0
+    result = run(env, trade_id="trade-2")
+    assert result["status"] == "EXECUTED", result
+    assert len(env.broker.live) == 1
 
 
 def test_missing_initial_sl_is_repaired(env):

@@ -12,3 +12,10 @@ class Uncertain(Exception):
 
 class SafetyError(Exception):
     """Ownership/account/protection anomaly requiring an operator review."""
+
+
+class SlippageClosed(Reject):
+    """The fill was too far from the requested price and the position was closed.
+
+    Only this trade is affected: no global safety hold, so other entries keep working.
+    """
