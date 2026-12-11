@@ -217,5 +217,48 @@
       "day_end": 2255,
       "trade_dir": "Long & Short"
     }
+  },
+  {
+    "enabled": true,
+    "tv_symbol": "OANDA:XAUUSD",
+    "timeframe": "60",
+    "strategy": "daily",
+    "risk_percent": 1.0,
+    "history_bars": 200,
+    "instance": "fri_xauusd",
+    "daily": {
+      "mode": "friday",
+      "stop_atr": 1.5,
+      "hold_days": 1
+    }
+  },
+  {
+    "enabled": true,
+    "tv_symbol": "OANDA:XAUUSD",
+    "timeframe": "60",
+    "strategy": "daily",
+    "risk_percent": 1.0,
+    "history_bars": 200,
+    "instance": "tom_xauusd",
+    "daily": {
+      "mode": "turn_of_month",
+      "stop_atr": 2.0,
+      "hold_days": 5
+    }
+  },
+  {
+    "enabled": true,
+    "tv_symbol": "OANDA:XAUUSD",
+    "timeframe": "60",
+    "strategy": "daily",
+    "risk_percent": 1.0,
+    "history_bars": 200,
+    "instance": "dc_xauusd",
+    "daily": {
+      "mode": "breakout",
+      "stop_atr": 2.0,
+      "entry_len": 20,
+      "exit_len": 10
+    }
   }
 ]

@@ -15,6 +15,7 @@ TIMEFRAMES = {
     "30": "TIMEFRAME_M30",
     "60": "TIMEFRAME_H1",
     "240": "TIMEFRAME_H4",
+    "1440": "TIMEFRAME_D1",
 }
 
 

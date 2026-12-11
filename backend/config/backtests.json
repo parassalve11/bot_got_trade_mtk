@@ -166,5 +166,41 @@
     "gross_loss": -455.25,
     "max_drawdown": -74.94,
     "note": "1R = $10 (1% of $1000). 3 years: 2023-24 +1.6R, 2024-25 +26.0R, 2025-26 +24.6R (PF 1.54). Never a losing year."
+  },
+  "fri_xauusd": {
+    "period": "11 Dec 2023 - 11 Dec 2026 (last 3 years)",
+    "trades": 153,
+    "wins": 87,
+    "losses": 66,
+    "win_rate": 0.569,
+    "net": 62,
+    "gross_profit": 312,
+    "gross_loss": -249,
+    "max_drawdown": -35,
+    "note": "Gold D1 research (research/gs_daily.py): $ at 1% risk = $10 per R, spread + swap included. Settings chosen on 2008-2019, unseen 2020-2026 also profitable. At $1000 capital the 0.01 min lot is far above 5% risk, so the bot skips these until capital grows."
+  },
+  "tom_xauusd": {
+    "period": "11 Dec 2023 - 11 Dec 2026 (last 3 years)",
+    "trades": 36,
+    "wins": 21,
+    "losses": 15,
+    "win_rate": 0.583,
+    "net": 114,
+    "gross_profit": 175,
+    "gross_loss": -61,
+    "max_drawdown": -16,
+    "note": "Gold D1 research (research/gs_daily.py): $ at 1% risk = $10 per R, spread + swap included. Settings chosen on 2008-2019, unseen 2020-2026 also profitable. At $1000 capital the 0.01 min lot is far above 5% risk, so the bot skips these until capital grows."
+  },
+  "dc_xauusd": {
+    "period": "11 Dec 2023 - 11 Dec 2026 (last 3 years)",
+    "trades": 13,
+    "wins": 5,
+    "losses": 8,
+    "win_rate": 0.385,
+    "net": 144,
+    "gross_profit": 193,
+    "gross_loss": -49,
+    "max_drawdown": -22,
+    "note": "Gold D1 research (research/gs_daily.py): $ at 1% risk = $10 per R, spread + swap included. Settings chosen on 2008-2019, unseen 2020-2026 also profitable. At $1000 capital the 0.01 min lot is far above 5% risk, so the bot skips these until capital grows."
   }
 }

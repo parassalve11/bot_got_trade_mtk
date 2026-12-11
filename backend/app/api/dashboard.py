@@ -348,6 +348,18 @@ def _confluence_text(s) -> str:
             f"exit after {c.hold_min // 60}h or {c.day_end:04d} · Risk {s.risk_percent}%")
 
 
+def _daily_text(s) -> str:
+    d = s.daily
+    rule = {
+        "friday": "BUY gold on Friday, sell at the start of Monday",
+        "turn_of_month": f"BUY gold on the month's last trading day, sell after {d.hold_days} trading days",
+        "breakout": f"BUY when gold closes at a new {d.entry_len}-day high, sell after a close below the "
+                    f"{d.exit_len}-day low",
+    }[d.mode]
+    return (f"Daily gold · {rule} · entry at the close of the day's first 1-hour candle · "
+            f"stop {d.stop_atr:g}× daily ATR({d.atr_len}) · no target · Risk {s.risk_percent}%")
+
+
 def _capital(settings, db, equity):
     """Bot capital as the worker computes it (read-only here)."""
     base = db.get_state("risk_capital_base") or {}
@@ -374,7 +386,8 @@ def strategies(request: Request):
                         {"description": _meanrev_text(s)} if s.strategy == "meanrev" else
                         {"description": _breakout_text(s)} if s.strategy == "breakout" else
                         {"description": _fibpivot_text(s)} if s.strategy == "fibpivot" else
-                        {"description": _confluence_text(s)} if s.strategy == "confluence" else {
+                        {"description": _confluence_text(s)} if s.strategy == "confluence" else
+                        {"description": _daily_text(s)} if s.strategy == "daily" else {
                          "sensitivity": s.sensitivity, "atr_length": s.atr_length, "stop_mode": s.stop_mode,
                          "stop_atr": s.stop_atr, "target_mode": s.target_mode, "reward_ratio": s.reward_ratio,
                          "opposite_mode": s.opposite_mode, "direction": s.direction, "htf_filter": s.htf_filter,
